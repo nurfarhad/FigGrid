@@ -1,0 +1,456 @@
+/* ============================================================
+   FigGrid Plugin UI — 100% Exact Figma Color Match
+   ============================================================ */
+
+:root {
+  color-scheme: dark;
+
+  --bg-base: #222222;
+  --bg-card-off: #121212;
+  --bg-card-on: #3d3d3d;
+  --bg-track-off: #0f0f0f;
+  --bg-track-on: #3d3d3d;
+  --bg-pill: #3d3d3d;
+
+  --accent-orange: #FDAD78;
+  --accent-orange-text: #141414;
+
+  --fg-main: #ffffff;
+  --fg-text-active: #E3E5E8;
+  --fg-muted: #888888;
+  --fg-subtle: #555555;
+
+  --s-ready: #2890ff;
+  --s-idle: #666666;
+
+  --r-card: 14px;
+  --r-pill: 999px;
+
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-synthesis: none;
+  text-rendering: geometricPrecision;
+  -webkit-font-smoothing: antialiased;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+body {
+  background: var(--bg-base);
+  color: var(--fg-main);
+}
+
+button,
+input {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+  border: none;
+  background: none;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+/* ── App Shell ─────────────────────────────────────────── */
+.appShell {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-width: 340px;
+  overflow: hidden;
+  background: var(--bg-base);
+  color: var(--fg-main);
+}
+
+/* ── Top Bar ────────────────────────────────────────────── */
+.topBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 52px;
+  flex: 0 0 52px;
+  padding: 0 16px;
+  background: var(--bg-base);
+}
+
+.selectionGroup {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.selectionGroup .icon {
+  color: #777777;
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.selectionTitle {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fg-muted);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.topTools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 0 0 auto;
+}
+
+/* Status Pill */
+.statusPill {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: var(--r-pill);
+  border: 1px solid #303030;
+  background: #121212;
+  font-size: 11px;
+  font-weight: 700;
+  color: #ffffff;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.statusDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 99px;
+  background: var(--s-ready);
+}
+
+.iconButton {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  color: #777777;
+  transition: color 120ms;
+}
+
+.iconButton:hover {
+  color: var(--fg-main);
+}
+
+.iconButton .icon {
+  width: 18px;
+  height: 18px;
+}
+
+/* ── Scroll Area ────────────────────────────────────────── */
+.scrollArea {
+  flex: 1 1 auto;
+  overflow: hidden;
+  overscroll-behavior: contain;
+  padding: 4px 16px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.scrollArea::-webkit-scrollbar {
+  width: 0px;
+}
+
+/* ── Notice ─────────────────────────────────────────────── */
+.notice {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #321418;
+  color: #ff8595;
+  font-size: 11px;
+  line-height: 15px;
+}
+
+.notice p {
+  margin: 0;
+}
+
+.notice p+p {
+  margin-top: 4px;
+}
+
+/* ── Section Header ─────────────────────────────────────── */
+.sectionHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.sectionHeader h2 {
+  margin: 0;
+  color: var(--fg-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.sectionHeader span {
+  color: var(--fg-muted);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+/* ── Module Cards ───────────────────────────────────────── */
+.moduleGrid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.moduleCard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: 82px;
+  border-radius: var(--r-card);
+  background: var(--bg-card-off);
+  color: var(--fg-muted);
+  transition: background 140ms, color 140ms;
+}
+
+.moduleCard .icon {
+  width: 22px;
+  height: 22px;
+  color: #666666;
+}
+
+.moduleCard span {
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.moduleCard.active {
+  background: var(--bg-card-on);
+  color: var(--fg-text-active);
+}
+
+.moduleCard.active .icon {
+  color: var(--accent-orange);
+}
+
+.moduleCard:hover:not(.active) {
+  background: #1e1e1e;
+  color: var(--fg-main);
+}
+
+/* ── Custom Slider Row ──────────────────────────────────── */
+.sliderRowContainer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.customSliderTrack {
+  position: relative;
+  flex: 1 1 auto;
+  height: 44px;
+  border-radius: var(--r-card);
+  background: var(--bg-track-off);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  user-select: none;
+}
+
+.sliderFill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  background: var(--bg-track-on);
+  border-radius: var(--r-card) 0 0 var(--r-card);
+  pointer-events: none;
+}
+
+.sliderLabelOver {
+  position: absolute;
+  left: 14px;
+  z-index: 2;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--fg-muted);
+  pointer-events: none;
+}
+
+.sliderValueRightOver {
+  position: absolute;
+  right: 14px;
+  z-index: 2;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--fg-muted);
+  pointer-events: none;
+}
+
+.valuePill {
+  width: 60px;
+  height: 44px;
+  flex: 0 0 60px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--r-card);
+  background: var(--bg-pill);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--fg-muted);
+}
+
+.nativeRangeInput {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  z-index: 3;
+  margin: 0;
+}
+
+/* ── Toggles Row ────────────────────────────────────────── */
+.togglesRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 4px;
+  padding: 0 2px;
+}
+
+.toggleItem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.toggleItem span {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--fg-muted);
+}
+
+.toggleItem input {
+  display: none;
+}
+
+.toggleSwitch {
+  position: relative;
+  width: 34px;
+  height: 20px;
+  border-radius: var(--r-pill);
+  background: #0f0f0f;
+  transition: background 140ms;
+}
+
+.toggleSwitchThumb {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 14px;
+  height: 14px;
+  border-radius: 99px;
+  background: #383838;
+  transition: transform 140ms, background 140ms;
+}
+
+.toggleItem input:checked+.toggleSwitch {
+  background: #0f0f0f;
+}
+
+.toggleItem input:checked+.toggleSwitch .toggleSwitchThumb {
+  transform: translateX(14px);
+  background: var(--accent-orange);
+}
+
+/* ── Action Bar Footer ─────────────────────────────────── */
+.actionBar {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr 1.3fr;
+  gap: 10px;
+  padding: 14px 16px;
+  background: var(--bg-base);
+}
+
+.actionBtn {
+  height: 48px;
+  border-radius: var(--r-card);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: opacity 120ms, background 120ms;
+}
+
+.btnClear {
+  background: #121212;
+  color: #ffffff;
+}
+
+.btnClear .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.btnGenerate {
+  background: #3d3d3d;
+  color: #aaaaaa;
+}
+
+.btnGenerateAll {
+  background: var(--accent-orange);
+  color: var(--accent-orange-text);
+  font-weight: 700;
+}
+
+.actionBtn:hover:not(:disabled) {
+  opacity: 0.9;
+}
+
+.icon {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}

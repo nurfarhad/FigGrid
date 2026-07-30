@@ -1,0 +1,30 @@
+# Dependencies
+node_modules/
+
+# Build cache
+.vite/
+*.local
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Archives (don't commit zips)
+*.zip
+*.tar.gz
+
+# Agent / IDE metadata (internal tooling, not needed by contributors)
+.agents/
+.codex/

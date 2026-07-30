@@ -1,0 +1,130 @@
+import { parseSvg } from '../geometry/parseSvg';
+import { LEGACY_PLUGIN_NAME, OVERLAY_PREFIX, PLUGIN_NAME } from '../shared/branding';
+import { LEGACY_SETTINGS_STORAGE_KEY, mergeSettings, SETTINGS_STORAGE_KEY } from '../shared/defaults';
+import type { GenerationSettings, PluginToUIMessage, UIToPluginMessage } from '../shared/types';
+import { exportSelectionToSvg } from './figmaExport';
+import { createOverlay, clearFigGridOverlays } from './figmaOverlay';
+import { getNodeBounds, getSelectedNode, validateSelection } from './figmaSelection';
+
+figma.showUI(__html__, { width: 360, height: 560, themeColors: true });
+
+void boot();
+
+figma.on('selectionchange', () => {
+  postSelectionStatus();
+});
+
+figma.ui.onmessage = async (message: UIToPluginMessage) => {
+  try {
+    if (message.type === 'refresh-selection') {
+      postSelectionStatus();
+      return;
+    }
+
+    if (message.type === 'resize-ui') {
+      figma.ui.resize(message.payload.width, message.payload.height);
+      return;
+    }
+
+    if (message.type === 'save-settings') {
+      await figma.clientStorage.setAsync(SETTINGS_STORAGE_KEY, message.payload);
+      return;
+    }
+
+    if (message.type === 'close-plugin') {
+      figma.closePlugin();
+      return;
+    }
+
+    if (message.type === 'clear-overlay') {
+      const selectedNode = getSelectedNode();
+      const selectedOverlay = selectedNode?.name.startsWith(OVERLAY_PREFIX) || selectedNode?.name.startsWith(`${LEGACY_PLUGIN_NAME} /`);
+      const removed = clearFigGridOverlays(selectedOverlay ? undefined : selectedNode?.id);
+      figma.notify(removed > 0 ? `Cleared ${removed} ${PLUGIN_NAME} overlay${removed === 1 ? '' : 's'}.` : `No ${PLUGIN_NAME} overlays found.`);
+      postSelectionStatus();
+      return;
+    }
+
+    if (message.type === 'generate' || message.type === 'generate-all') {
+      const payload = mergeSettings(message.payload);
+      const settings = message.type === 'generate-all'
+        ? { ...payload, modules: { anchors: true, handles: true, outlines: true, gridlines: true } }
+        : payload;
+      await figma.clientStorage.setAsync(SETTINGS_STORAGE_KEY, settings);
+      await generate(settings);
+    }
+  } catch (error) {
+    post({
+      type: 'generation-error',
+      payload: {
+        message: error instanceof Error ? error.message : `${PLUGIN_NAME} failed unexpectedly.`,
+        code: 'GENERATION_FAILED'
+      }
+    });
+  }
+};
+
+async function boot(): Promise<void> {
+  const storedSettings = await figma.clientStorage.getAsync(SETTINGS_STORAGE_KEY);
+  const legacySettings = storedSettings ? undefined : await figma.clientStorage.getAsync(LEGACY_SETTINGS_STORAGE_KEY);
+  const settings = mergeSettings(storedSettings || legacySettings);
+  post({ type: 'settings-loaded', payload: settings });
+  postSelectionStatus();
+}
+
+async function generate(settings: GenerationSettings): Promise<void> {
+  const validation = validateSelection();
+  post({ type: 'selection-status', payload: validation });
+
+  if (!validation.ok) {
+    throw new Error(validation.errors[0] || 'Select a supported vector logo first.');
+  }
+
+  const selectedNode = getSelectedNode();
+  const bounds = selectedNode ? getNodeBounds(selectedNode) : undefined;
+  if (!selectedNode || !bounds || bounds.width <= 0 || bounds.height <= 0) {
+    throw new Error('Selected node has no usable bounds. Try selecting the logo frame or a visible vector group.');
+  }
+
+  post({ type: 'busy', payload: { busy: true, label: 'Exporting SVG' } });
+  let svgText = '';
+  try {
+    svgText = await exportSelectionToSvg(selectedNode);
+  } catch (error) {
+    throw new Error(`SVG export failed. ${error instanceof Error ? error.message : ''}`.trim());
+  }
+
+  post({ type: 'busy', payload: { busy: true, label: 'Parsing geometry' } });
+  const geometry = parseSvg(svgText, bounds);
+  const status = {
+    ...validation,
+    pathCount: geometry.stats.pathCount,
+    anchorCount: geometry.stats.anchorCount,
+    estimatedComplexity: geometry.stats.estimatedComplexity,
+    warnings: [...validation.warnings, ...geometry.warnings]
+  };
+  post({ type: 'selection-status', payload: status });
+
+  if (geometry.stats.pathCount === 0) {
+    throw new Error(`${PLUGIN_NAME} could not find supported vector paths in this SVG. Try flattening or simplifying the selection.`);
+  }
+
+  post({ type: 'busy', payload: { busy: true, label: 'Creating overlays' } });
+  const result = createOverlay({
+    selectedNode,
+    selectedNodeName: validation.nodeName || selectedNode.name,
+    geometry,
+    settings
+  });
+
+  post({ type: 'generation-complete', payload: result });
+  post({ type: 'busy', payload: { busy: false } });
+}
+
+function postSelectionStatus(): void {
+  post({ type: 'selection-status', payload: validateSelection() });
+}
+
+function post(message: PluginToUIMessage): void {
+  figma.ui.postMessage(message);
+}

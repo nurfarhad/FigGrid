@@ -1,0 +1,660 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>FigGrid</title>
+    <style>
+      /* ── Design Tokens ── */
+      :root {
+        color-scheme: dark;
+        font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        font-synthesis: none;
+        text-rendering: geometricPrecision;
+        -webkit-font-smoothing: antialiased;
+
+        --bg-base:      #222222;
+        --bg-card-off:  #121212;
+        --bg-card-on:   #3d3d3d;
+        --bg-track-off: #0f0f0f;
+        --bg-track-on:  #3d3d3d;
+        --bg-pill:      #3d3d3d;
+
+        --accent-orange: #FDAD78;
+        --accent-orange-text: #141414;
+
+        --fg-main:        #ffffff;
+        --fg-text-active: #E3E5E8;
+        --fg-muted:       #888888;
+        --fg-subtle:      #555555;
+
+        --s-ready:     #2890ff;
+        --s-idle:      #555555;
+        --s-busy:      #FDAD78;
+
+        --r-card:      14px;
+        --r-pill:      999px;
+
+        --transition-fast: 140ms cubic-bezier(0.4, 0, 0.2, 1);
+        --transition-med:  220ms cubic-bezier(0.4, 0, 0.2, 1);
+      }
+
+      *, *::before, *::after { box-sizing: border-box; }
+      html, body { width: 100%; height: 100%; margin: 0; padding: 0; overflow: hidden; }
+      body { background: var(--bg-base); color: var(--fg-main); }
+      button, input { font: inherit; }
+      button { cursor: pointer; border: none; background: none; }
+      button:disabled { cursor: not-allowed; opacity: 0.5; }
+      .svgDefs { display: none; }
+
+      /* ── App Shell ── */
+      .appShell {
+        display: flex; flex-direction: column;
+        width: 100%; height: 100%; min-width: 340px;
+        overflow: hidden; background: var(--bg-base); color: var(--fg-main);
+      }
+
+      /* ── Top Bar ── */
+      .topBar {
+        display: flex; align-items: center; justify-content: space-between;
+        height: 52px; flex: 0 0 52px;
+        padding: 0 16px;
+        background: var(--bg-base);
+      }
+
+      .selectionGroup { display: flex; align-items: center; gap: 10px; min-width: 0; overflow: hidden; }
+      .selectionGroup .icon { color: #777777; width: 18px; height: 18px; flex-shrink: 0; transition: color var(--transition-fast); }
+      .selectionTitle {
+        font-size: 12px; font-weight: 600; color: var(--fg-muted);
+        letter-spacing: 0.05em; text-transform: uppercase;
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        transition: color var(--transition-fast);
+      }
+      .selectionTitle.ready { color: var(--fg-text-active); }
+
+      .topTools { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; }
+
+      /* Status Pill */
+      .statusPill {
+        display: flex; align-items: center; gap: 6px;
+        padding: 4px 10px; border-radius: var(--r-pill);
+        border: 1px solid #303030; background: #121212;
+        font-size: 11px; font-weight: 700; color: #ffffff;
+        letter-spacing: 0.05em; text-transform: uppercase;
+        transition: border-color var(--transition-med);
+      }
+      .statusPill.ready  { border-color: rgba(40, 144, 255, 0.35); }
+      .statusPill.busy   { border-color: rgba(253, 173, 120, 0.35); }
+
+      .statusDot {
+        width: 6px; height: 6px; border-radius: 99px;
+        background: var(--s-idle);
+        transition: background var(--transition-med);
+      }
+      .statusDot.ready { background: var(--s-ready); }
+      .statusDot.busy  { background: var(--s-busy); }
+
+      .iconButton {
+        display: grid; place-items: center;
+        width: 28px; height: 28px; border-radius: 6px;
+        color: #777777;
+        transition: color var(--transition-fast), background var(--transition-fast);
+      }
+      .iconButton:hover { color: var(--fg-main); background: #2a2a2a; }
+      .iconButton:active { transform: scale(0.92); }
+      .iconButton .icon { width: 18px; height: 18px; }
+
+      /* ── Scroll Area ── */
+      .scrollArea {
+        flex: 1 1 auto; overflow: hidden; overscroll-behavior: contain;
+        padding: 4px 16px 16px; display: flex; flex-direction: column; gap: 16px;
+      }
+      .scrollArea::-webkit-scrollbar { width: 0px; }
+
+      /* ── Notice ── */
+      .notice {
+        display: none; padding: 10px 12px; border-radius: 10px;
+        background: #321418; color: #ff8595; font-size: 11px; line-height: 15px;
+        animation: noticeIn 180ms var(--transition-fast) both;
+      }
+      @keyframes noticeIn {
+        from { opacity: 0; transform: translateY(-4px); }
+        to   { opacity: 1; transform: translateY(0); }
+      }
+      .notice p { margin: 0; }
+      .notice p + p { margin-top: 4px; }
+
+      /* ── Section Header ── */
+      .sectionHeader { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+      .sectionHeader h2 {
+        margin: 0; color: var(--fg-muted);
+        font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase;
+      }
+      .sectionHeader span { color: var(--fg-muted); font-size: 11px; font-weight: 500; }
+
+      /* ── Module Cards ── */
+      .moduleGrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+      .moduleCard {
+        display: flex; flex-direction: column; align-items: center; justify-content: center;
+        gap: 10px; height: 82px; border-radius: var(--r-card);
+        background: var(--bg-card-off); color: var(--fg-muted);
+        transition: background var(--transition-fast), color var(--transition-fast), transform var(--transition-fast), box-shadow var(--transition-fast);
+        -webkit-tap-highlight-color: transparent;
+      }
+      .moduleCard .icon { width: 22px; height: 22px; color: #666666; transition: color var(--transition-fast), transform var(--transition-fast); }
+      .moduleCard span { font-size: 12px; font-weight: 500; }
+      .moduleCard.active {
+        background: var(--bg-card-on); color: var(--fg-text-active);
+        box-shadow: inset 0 1px 0 rgba(255,255,255,0.06);
+      }
+      .moduleCard.active .icon { color: var(--accent-orange); }
+      .moduleCard:hover:not(.active) { background: #1e1e1e; color: var(--fg-text-active); }
+      .moduleCard:hover:not(.active) .icon { color: #999999; }
+      .moduleCard:active:not(:disabled) { transform: scale(0.95); }
+
+      /* ── Custom Slider Row ── */
+      .sliderRowContainer { display: flex; align-items: center; gap: 8px; }
+      .customSliderTrack {
+        position: relative; flex: 1 1 auto; height: 44px;
+        border-radius: var(--r-card); background: var(--bg-track-off);
+        overflow: hidden; display: flex; align-items: center;
+        cursor: pointer; user-select: none;
+        transition: opacity var(--transition-fast);
+      }
+      .customSliderTrack:active { opacity: 0.85; }
+      .sliderFill {
+        position: absolute; top: 0; left: 0; bottom: 0;
+        background: var(--bg-track-on);
+        border-radius: var(--r-card) 0 0 var(--r-card);
+        pointer-events: none;
+        transition: width 60ms linear;
+      }
+      .sliderLabelOver {
+        position: absolute; left: 14px; z-index: 2;
+        font-size: 13px; font-weight: 500; color: var(--fg-muted);
+        pointer-events: none;
+      }
+      .sliderValueRightOver {
+        position: absolute; right: 14px; z-index: 2;
+        font-size: 13px; font-weight: 500; color: var(--fg-muted);
+        pointer-events: none;
+        transition: opacity var(--transition-fast);
+      }
+
+      .valuePill {
+        width: 60px; height: 44px; flex: 0 0 60px;
+        display: grid; place-items: center;
+        border-radius: var(--r-card); background: var(--bg-pill);
+        font-size: 13px; font-weight: 600; color: var(--fg-muted);
+        transition: color var(--transition-fast), background var(--transition-fast);
+        /* Number pop animation */
+        will-change: transform;
+      }
+      .valuePill.pop {
+        animation: pillPop 180ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+      }
+      @keyframes pillPop {
+        0%   { transform: scale(1); }
+        50%  { transform: scale(1.08); }
+        100% { transform: scale(1); }
+      }
+
+      .nativeRangeInput {
+        position: absolute; inset: 0; width: 100%; height: 100%;
+        opacity: 0; cursor: pointer; z-index: 3; margin: 0;
+      }
+
+      /* ── Toggles Row ── */
+      .togglesRow { display: flex; align-items: center; justify-content: space-between; margin-top: 4px; padding: 0 2px; }
+      .toggleItem { display: flex; align-items: center; gap: 8px; cursor: pointer; user-select: none; }
+      .toggleItem span { font-size: 12px; font-weight: 500; color: var(--fg-muted); transition: color var(--transition-fast); }
+      .toggleItem:hover span { color: var(--fg-text-active); }
+      .toggleItem input { display: none; }
+      .toggleSwitch {
+        position: relative; width: 34px; height: 20px;
+        border-radius: var(--r-pill); background: #141414;
+        transition: background var(--transition-med);
+        flex-shrink: 0;
+      }
+      .toggleSwitchThumb {
+        position: absolute; top: 3px; left: 3px;
+        width: 14px; height: 14px; border-radius: 99px;
+        background: #404040;
+        transition: transform var(--transition-med) cubic-bezier(0.34, 1.4, 0.64, 1), background var(--transition-med);
+        box-shadow: 0 1px 3px rgba(0,0,0,0.5);
+      }
+      .toggleItem input:checked + .toggleSwitch { background: rgba(253, 173, 120, 0.15); }
+      .toggleItem input:checked + .toggleSwitch .toggleSwitchThumb {
+        transform: translateX(14px);
+        background: var(--accent-orange);
+        box-shadow: 0 1px 6px rgba(253, 173, 120, 0.45);
+      }
+
+      /* ── Action Bar Footer ── */
+      .actionBar {
+        display: grid; grid-template-columns: 1fr 1.2fr 1.3fr; gap: 10px;
+        padding: 14px 16px;
+        background: var(--bg-base);
+        border-top: 1px solid #2a2a2a;
+      }
+      .actionBtn {
+        height: 48px; border-radius: var(--r-card);
+        display: flex; align-items: center; justify-content: center; gap: 8px;
+        font-size: 13px; font-weight: 600; white-space: nowrap;
+        transition: opacity var(--transition-fast), transform var(--transition-fast), box-shadow var(--transition-fast);
+        will-change: transform;
+      }
+      .btnClear { background: #121212; color: #cccccc; }
+      .btnClear .icon { width: 16px; height: 16px; }
+      .btnGenerate { background: #3d3d3d; color: #aaaaaa; }
+      .btnGenerateAll {
+        background: var(--accent-orange); color: var(--accent-orange-text); font-weight: 700;
+        box-shadow: 0 2px 12px rgba(253, 173, 120, 0.25);
+      }
+      .actionBtn:hover:not(:disabled) { opacity: 0.88; }
+      .actionBtn:active:not(:disabled) { transform: scale(0.96); }
+      .btnGenerateAll:hover:not(:disabled) {
+        opacity: 1;
+        box-shadow: 0 4px 20px rgba(253, 173, 120, 0.45);
+      }
+      .btnGenerateAll:disabled {
+        box-shadow: none;
+      }
+
+      /* ── Divider ── */
+      .divider { height: 1px; background: #2a2a2a; flex-shrink: 0; }
+
+      .icon {
+        width: 18px; height: 18px; fill: none; stroke: currentColor;
+        stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8;
+      }
+    </style>
+  </head>
+  <body>
+    <svg class="svgDefs" aria-hidden="true">
+      <symbol id="i-anchor" viewBox="0 0 24 24"><path d="M12 4v16M8 8h8M6 14c.8 4 3 6 6 6s5.2-2 6-6M9 4a3 3 0 0 1 6 0"></path></symbol>
+      <symbol id="i-linkedin" viewBox="0 0 24 24"><path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z"></path><rect x="2" y="9" width="4" height="12"></rect><circle cx="4" cy="4" r="2"></circle></symbol>
+      <symbol id="i-grid" viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.5"></circle><circle cx="18" cy="6" r="2.5"></circle><circle cx="18" cy="18" r="2.5"></circle><path d="M6 8.5v9.5h9.5M8.5 6h7M18 8.5v7"></path></symbol>
+      <symbol id="i-handles" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="M15 9l-6 6M9 9l6 6"></path></symbol>
+      <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5zM2 12l10 5 10-5M2 17l10 5 10-5"></path></symbol>
+      <symbol id="i-outline" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3" stroke-dasharray="3 3"></rect><path d="M14 14l4 4m-2 0h2v-2"></path></symbol>
+      <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 3v5h-5M3 21v-5h5"></path><path d="M3.5 9a9 9 0 0 1 14.85-3.36L21 8M3 16l2.65 2.36A9 9 0 0 0 20.5 15"></path></symbol>
+      <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M2 12h2M20 12h2"></path></symbol>
+      <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></symbol>
+    </svg>
+
+    <main class="appShell">
+      <!-- Top Bar -->
+      <header id="topBar" class="topBar">
+        <div class="selectionGroup">
+          <svg id="selectionIcon" class="icon"><use href="#i-layers"></use></svg>
+          <span id="selectionTitle" class="selectionTitle">NO VECTOR SELECTED</span>
+        </div>
+        <div class="topTools">
+          <span id="statusPill" class="statusPill"><span id="statusDot" class="statusDot"></span><span id="statusText">SELECT</span></span>
+          <button class="iconButton" id="refresh" title="Refresh selection"><svg class="icon"><use href="#i-refresh"></use></svg></button>
+          <a class="iconButton" id="linkedin" href="https://www.linkedin.com/in/nurfarhad/" target="_blank" rel="noopener noreferrer" title="LinkedIn Profile"><svg class="icon"><use href="#i-linkedin"></use></svg></a>
+        </div>
+      </header>
+
+      <!-- Main Body -->
+      <div class="scrollArea">
+        <section id="notice" class="notice"></section>
+
+        <!-- MODULES -->
+        <section>
+          <div class="sectionHeader">
+            <h2>MODULES</h2>
+            <span id="moduleCount">1/4 active</span>
+          </div>
+          <div class="moduleGrid">
+            <button class="moduleCard active" data-module="anchors">
+              <svg class="icon"><use href="#i-anchor"></use></svg>
+              <span>Anchors</span>
+            </button>
+            <button class="moduleCard" data-module="handles">
+              <svg class="icon"><use href="#i-handles"></use></svg>
+              <span>Handles</span>
+            </button>
+            <button class="moduleCard" data-module="outlines">
+              <svg class="icon"><use href="#i-outline"></use></svg>
+              <span>Outlines</span>
+            </button>
+            <button class="moduleCard" data-module="gridlines">
+              <svg class="icon"><use href="#i-grid"></use></svg>
+              <span>Gridlines</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- STYLE -->
+        <section>
+          <div class="sectionHeader">
+            <h2>STYLE</h2>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 8px;">
+            <div class="sliderRowContainer">
+              <div class="customSliderTrack" id="track-stroke">
+                <div id="fill-stroke" class="sliderFill" style="width: 28.5%;"></div>
+                <span class="sliderLabelOver">Stroke Size</span>
+                <input id="strokeWidth" class="nativeRangeInput" type="range" min="0.5" max="4" step="0.5" value="1.5">
+              </div>
+              <div id="strokeValue" class="valuePill">1.5 px</div>
+            </div>
+
+            <div class="sliderRowContainer">
+              <div class="customSliderTrack" id="track-point">
+                <div id="fill-point" class="sliderFill" style="width: 30.7%;"></div>
+                <span class="sliderLabelOver">Anchor Points</span>
+                <input id="pointSize" class="nativeRangeInput" type="range" min="3" max="16" step="1" value="7">
+              </div>
+              <div id="pointValue" class="valuePill">7 px</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- GRIDLINES -->
+        <section>
+          <div class="sectionHeader">
+            <h2>GRIDLINES</h2>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 10px;">
+            <div class="sliderRowContainer">
+              <div class="customSliderTrack" id="track-extend">
+                <div id="fill-extend" class="sliderFill" style="width: 50%;"></div>
+                <span class="sliderLabelOver">Extend</span>
+                <span id="extendValue" class="sliderValueRightOver">50%</span>
+                <input id="extendPercent" class="nativeRangeInput" type="range" min="0" max="0.5" step="0.05" value="0.25">
+              </div>
+            </div>
+
+            <div class="togglesRow">
+              <label class="toggleItem">
+                <span>Bounds</span>
+                <input id="includeBounds" type="checkbox">
+                <span class="toggleSwitch"><span class="toggleSwitchThumb"></span></span>
+              </label>
+              <label class="toggleItem">
+                <span>Centers</span>
+                <input id="includeCenters" type="checkbox">
+                <span class="toggleSwitch"><span class="toggleSwitchThumb"></span></span>
+              </label>
+              <label class="toggleItem">
+                <span>Diagonals</span>
+                <input id="includeDiagonals" type="checkbox">
+                <span class="toggleSwitch"><span class="toggleSwitchThumb"></span></span>
+              </label>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Action Bar Footer -->
+      <footer class="actionBar">
+        <button id="clear" class="actionBtn btnClear">
+          <svg class="icon"><use href="#i-trash"></use></svg>
+          <span>Clear</span>
+        </button>
+        <button id="generate" class="actionBtn btnGenerate" disabled>Generate</button>
+        <button id="generateAll" class="actionBtn btnGenerateAll" disabled>Generate All</button>
+      </footer>
+    </main>
+
+    <script>
+      var settings = {
+        modules: { anchors: true, handles: false, outlines: false, gridlines: false },
+        style: {
+          guideColor: "#8d99ae",
+          anchorColor: "#ffffff",
+          anchorStrokeColor: "#111827",
+          handleColor: "#9ca3af",
+          handlePointColor: "#ffffff",
+          outlineColor: "#111827",
+          gridlineColor: "#6b7280",
+          opacity: 1,
+          strokeWidth: 1.5,
+          pointSize: 7
+        },
+        gridlines: {
+          sensitivity: 4,
+          density: "balanced",
+          extendPercent: 0.25,
+          includeBounds: true,
+          includeCenters: false,
+          includeDiagonals: false,
+          maxLines: 100
+        },
+        outlines: { completeCircles: true },
+        output: { lockOverlay: false, clearPrevious: true, placeMode: "overlay-original", offsetX: 80 }
+      };
+      var defaultSettings = cloneSettings(settings);
+      var selection = { ok: false, warnings: [], errors: ["Select a logo or vector group to begin."] };
+      var busy = false;
+      var busyLabel = "";
+      var errorMessage = "";
+      var hydrated = false;
+
+      var ids = {};
+      [
+        "topBar", "statusPill", "statusDot", "statusText", "refresh", "linkedin", "selectionIcon", "selectionTitle",
+        "notice", "moduleCount",
+        "strokeWidth", "strokeValue", "fill-stroke",
+        "pointSize", "pointValue", "fill-point",
+        "extendPercent", "extendValue", "fill-extend",
+        "includeBounds", "includeCenters", "includeDiagonals",
+        "clear", "generate", "generateAll"
+      ].forEach(function (id) {
+        ids[id] = document.getElementById(id);
+      });
+
+      var moduleCards = Array.prototype.slice.call(document.querySelectorAll("[data-module]"));
+
+      window.onmessage = function (event) {
+        var message = event.data.pluginMessage;
+        if (!message) return;
+
+        if (message.type === "settings-loaded") {
+          settings = mergeSettings(message.payload);
+          hydrated = true;
+          renderSettings();
+        }
+        if (message.type === "selection-status") {
+          selection = message.payload;
+          renderSelection();
+        }
+        if (message.type === "generation-complete") {
+          busy = false;
+          errorMessage = "";
+          renderAll();
+        }
+        if (message.type === "generation-error") {
+          busy = false;
+          errorMessage = message.payload.message;
+          renderAll();
+        }
+        if (message.type === "busy") {
+          busy = message.payload.busy;
+          busyLabel = message.payload.label || "";
+          renderStatus();
+          renderActions();
+        }
+      };
+
+      ids.refresh.onclick = function () { post({ type: "refresh-selection" }); };
+      ids.clear.onclick = function () { post({ type: "clear-overlay" }); };
+      ids.generate.onclick = function () { generate(false); };
+      ids.generateAll.onclick = function () { generate(true); };
+
+      moduleCards.forEach(function (card) {
+        card.onclick = function () {
+          var key = card.getAttribute("data-module");
+          settings.modules[key] = !settings.modules[key];
+          saveAndRender();
+        };
+      });
+
+      bindRange("strokeWidth", "style", "strokeWidth", "stroke", "px");
+      bindRange("pointSize", "style", "pointSize", "point", "px");
+      bindRange("extendPercent", "gridlines", "extendPercent", "extend", "%");
+      bindCheckbox("includeBounds", "gridlines", "includeBounds");
+      bindCheckbox("includeCenters", "gridlines", "includeCenters");
+      bindCheckbox("includeDiagonals", "gridlines", "includeDiagonals");
+
+      function bindRange(id, group, key, nameKey, type) {
+        ids[id].oninput = function () {
+          settings[group][key] = Number(ids[id].value);
+          saveAndRender();
+        };
+      }
+
+      function bindCheckbox(id, group, key) {
+        ids[id].onchange = function () {
+          settings[group][key] = ids[id].checked;
+          saveAndRender();
+        };
+      }
+
+      function generate(all) {
+        errorMessage = "";
+        if (all) {
+          settings.modules = { anchors: true, handles: true, outlines: true, gridlines: true };
+          renderSettings();
+          post({ type: "generate-all", payload: settings });
+          return;
+        }
+        post({ type: "generate", payload: settings });
+      }
+
+      function saveAndRender() {
+        renderSettings();
+        if (hydrated) post({ type: "save-settings", payload: settings });
+      }
+
+      function renderAll() {
+        renderSelection();
+        renderSettings();
+        renderStatus();
+        renderActions();
+        renderNotice();
+      }
+
+      /* ── BUG FIX: statusDot and statusPill now change state correctly ── */
+      function renderStatus() {
+        var state = busy ? "busy" : selection.ok ? "ready" : "idle";
+        var text = busy ? (busyLabel || "WORKING") : selection.ok ? "READY" : "SELECT";
+        ids.statusText.textContent = text;
+
+        /* Dot color */
+        ids.statusDot.className = "statusDot" + (state === "ready" ? " ready" : state === "busy" ? " busy" : "");
+        /* Pill border */
+        ids.statusPill.className = "statusPill" + (state === "ready" ? " ready" : state === "busy" ? " busy" : "");
+      }
+
+      function renderSelection() {
+        var isReady = selection.ok && !busy;
+        ids.selectionIcon.innerHTML = '<use href="' + (selection.ok ? "#i-target" : "#i-layers") + '"></use>';
+        ids.selectionIcon.style.color = selection.ok ? "var(--accent-orange)" : "#777777";
+        ids.selectionTitle.textContent = selection.ok ? (selection.nodeName || "SELECTED VECTOR").toUpperCase() : "NO VECTOR SELECTED";
+        ids.selectionTitle.className = "selectionTitle" + (selection.ok ? " ready" : "");
+        renderStatus();
+        renderActions();
+        renderNotice();
+      }
+
+      function renderSettings() {
+        var activeCount = 0;
+        moduleCards.forEach(function (card) {
+          var key = card.getAttribute("data-module");
+          var active = !!settings.modules[key];
+          if (active) activeCount += 1;
+          card.classList.toggle("active", active);
+        });
+        ids.moduleCount.textContent = activeCount + "/4 active";
+
+        updateCustomSlider("strokeWidth", "stroke", settings.style.strokeWidth, settings.style.strokeWidth + " px");
+        updateCustomSlider("pointSize", "point", settings.style.pointSize, settings.style.pointSize + " px");
+        updateCustomSlider("extendPercent", "extend", settings.gridlines.extendPercent, formatPercent(settings.gridlines.extendPercent));
+
+        ids.includeBounds.checked = !!settings.gridlines.includeBounds;
+        ids.includeCenters.checked = !!settings.gridlines.includeCenters;
+        ids.includeDiagonals.checked = !!settings.gridlines.includeDiagonals;
+
+        renderActions();
+      }
+
+      function updateCustomSlider(id, nameKey, value, textLabel) {
+        var input = ids[id];
+        var prevText = ids[nameKey + "Value"].textContent;
+        input.value = value;
+        var min = Number(input.min);
+        var max = Number(input.max);
+        var pct = Math.max(0, Math.min(100, ((Number(value) - min) / (max - min)) * 100));
+        var fillEl = ids["fill-" + nameKey];
+        fillEl.style.width = pct + "%";
+        fillEl.style.borderRadius = pct >= 99 ? "var(--r-card)" : "var(--r-card) 0 0 var(--r-card)";
+
+        var pill = ids[nameKey + "Value"];
+        var newText = textLabel;
+        if (pill && prevText !== newText) {
+          pill.textContent = newText;
+          /* Micro-pop animation on value change */
+          pill.classList.remove("pop");
+          void pill.offsetWidth; /* reflow to restart animation */
+          pill.classList.add("pop");
+        }
+      }
+
+      function renderActions() {
+        var activeCount = Object.keys(settings.modules).filter(function (key) { return settings.modules[key]; }).length;
+        ids.generate.disabled = busy || !selection.ok || activeCount === 0;
+        ids.generateAll.disabled = busy || !selection.ok;
+        ids.clear.disabled = busy;
+      }
+
+      function renderNotice() {
+        var lines = [];
+        if (errorMessage) lines.push(errorMessage);
+        (selection.warnings || []).slice(0, 2).forEach(function (warning) { lines.push(warning); });
+        if (!lines.length) {
+          ids.notice.style.display = "none";
+          ids.notice.innerHTML = "";
+          return;
+        }
+        ids.notice.style.display = "block";
+        ids.notice.innerHTML = lines.map(function (line) { return "<p>" + escapeHtml(line) + "</p>"; }).join("");
+      }
+
+      function mergeSettings(input) {
+        input = input || {};
+        return {
+          modules: Object.assign({}, defaultSettings.modules, input.modules || {}),
+          style: Object.assign({}, defaultSettings.style, input.style || {}),
+          gridlines: Object.assign({}, defaultSettings.gridlines, input.gridlines || {}, { density: "balanced", sensitivity: 4 }),
+          outlines: Object.assign({}, defaultSettings.outlines, input.outlines || {}),
+          output: Object.assign({}, defaultSettings.output, input.output || {}, { lockOverlay: false, clearPrevious: true, placeMode: "overlay-original" })
+        };
+      }
+
+      function cloneSettings(value) {
+        return JSON.parse(JSON.stringify(value));
+      }
+
+      function formatPercent(value) {
+        return Math.round(value * 100) + "%";
+      }
+
+      function escapeHtml(value) {
+        return String(value).replace(/[&<>"']/g, function (character) {
+          return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[character];
+        });
+      }
+
+      function post(message) {
+        parent.postMessage({ pluginMessage: message }, "*");
+      }
+
+      renderAll();
+      post({ type: "refresh-selection" });
+    </script>
+  </body>
+</html>
