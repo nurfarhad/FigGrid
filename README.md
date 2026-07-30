@@ -6,6 +6,17 @@
 
 ---
 
+## ⚠️ IMPORTANT — Read Before You Start
+
+> **You must download the ENTIRE folder, not just `manifest.json`.**
+>
+> `manifest.json` is just a pointer — it references `dist/code.js` and `dist/ui.html` which must exist **in the same folder** next to it. If you copy only `manifest.json` to another location the plugin will fail to load with an `ENOENT` / "Unable to load code" error.
+>
+> ✅ Correct: Download the whole repo → keep all files together → import `manifest.json` from inside that folder  
+> ❌ Wrong: Copy only `manifest.json` to your Desktop or Downloads  
+
+---
+
 ## ✨ Features
 
 - **Anchors** — Editable square markers at every anchor point
@@ -14,44 +25,61 @@
 - **Gridlines** — Smart construction lines connecting key points at any angle (not just 0°/90°)
 - Generated layers are placed **inside the same Frame** as the original artwork
 - Clean, premium dark UI built for Figma's plugin panel
+- 100% offline — no internet connection required
 
 ---
 
-## 🚀 Run the Plugin (No Build Needed)
+## 🚀 How to Run the Plugin (No Build Needed)
 
-The plugin is **pre-built** — `dist/code.js` and `dist/ui.html` are already included. You only need to point Figma at `manifest.json`.
+The plugin is **pre-built** — `dist/code.js` and `dist/ui.html` are already included. You only need to download the folder and point Figma at `manifest.json`.
 
-### Steps
+### Step-by-Step
 
-1. **Download or clone this repository**
+**Step 1 — Download the full repository**
 
-   ```bash
-   git clone https://github.com/nurfarhad/FigGrid.git
-   ```
+Click the green **Code** button → **Download ZIP** → Extract the ZIP file to any folder on your computer.
 
-   Or click **Code → Download ZIP**, then extract it anywhere on your computer.
+Or clone it:
+```bash
+git clone https://github.com/nurfarhad/FigGrid.git
+```
 
-2. **Open Figma desktop app** (the browser version does not support development plugins)
+After extracting, your folder should look like this:
+```
+FigGrid/
+├── manifest.json      ← you will import this
+├── dist/
+│   ├── code.js        ← must exist
+│   └── ui.html        ← must exist
+├── src/
+├── package.json
+└── ...
+```
 
-3. Go to **Plugins → Development → Import plugin from manifest…**
+**Step 2 — Open the Figma desktop app**
 
-4. Navigate to the downloaded folder and select **`manifest.json`**
+> ⚠️ You must use the **Figma desktop app**. The browser version of Figma does NOT support loading development plugins from a local folder.
 
-5. Open any Figma file, select a vector shape, and run **FigGrid** from **Plugins → Development → FigGrid**
+**Step 3 — Import the plugin**
 
-> ⚠️ You must use the **Figma desktop app** — the web version does not support loading development plugins from a local manifest.
+In Figma: **Main Menu → Plugins → Development → Import plugin from manifest…**
+
+Navigate to the `FigGrid` folder you extracted and select `manifest.json`.
+
+**Step 4 — Use the plugin**
+
+Open any Figma file, select a vector shape, then run:  
+**Main Menu → Plugins → Development → FigGrid**
 
 ---
 
-## 🛠 Development Setup
-
-Only needed if you want to modify the source code and rebuild.
+## 🛠 Development Setup (Only if you want to modify the source)
 
 ```bash
-# Install dependencies (only needed once)
+# Install dependencies
 npm install
 
-# Build both the UI and plugin code
+# Build both UI and plugin backend
 npm run build
 
 # Type-check without building
@@ -68,11 +96,11 @@ After building, reload the plugin in Figma via **Plugins → Development → Fig
 ## 📖 How to Use
 
 1. Open a Figma file with a vector logo or artwork
-2. Select one vector, group, frame, or component
+2. Select **one** vector, group, frame, or component
 3. Open **FigGrid** from Plugins → Development
 4. Toggle the modules you want: **Anchors**, **Handles**, **Outlines**, **Gridlines**
-5. Adjust **Stroke Size**, **Anchor Points**, and **Extend %** as needed
-6. Click **Generate** (active modules only) or **Generate All** (all modules)
+5. Adjust **Stroke Size**, **Anchor Points size**, and **Extend %** for gridlines
+6. Click **Generate** (active modules only) or **Generate All** (all four modules)
 7. Use **Clear** to remove previously generated overlays
 
 ---
@@ -81,7 +109,7 @@ After building, reload the plugin in Figma via **Plugins → Development → Fig
 
 ```
 FigGrid/
-├── manifest.json          ← Figma loads this (no build needed to use)
+├── manifest.json          ← Figma loads this (no build needed)
 ├── dist/
 │   ├── code.js            ← Pre-built plugin backend (Figma sandbox)
 │   └── ui.html            ← Pre-built plugin UI (fully self-contained)
@@ -102,22 +130,42 @@ FigGrid/
 - Only **one node** can be selected at a time — group artwork first if needed
 - **Live text** must be converted to outlines before generating
 - **Raster images** are not supported
-- SVG arc commands are approximated as straight segments
 - Very complex vectors may produce noisy gridlines — reduce **Extend %** or disable Diagonals
 
 ---
 
 ## 🐛 Troubleshooting
 
-**Plugin shows error on load / "Unable to load code"**
-- Make sure both `dist/code.js` and `dist/ui.html` exist in the folder
-- Re-import `manifest.json` in Figma if it cached a previous failed load
-- You must use the **Figma desktop app**, not the browser version
+### "Unable to load code" / `ENOENT: no such file or directory, lstat '...\dist\code.js'`
 
-**Works on one PC but not another**
-- No internet connection is required — the plugin is 100% offline
-- Make sure the entire folder (not just `manifest.json`) is present on the new computer
-- Re-import `manifest.json` on the new machine via **Plugins → Development → Import plugin from manifest…**
+This is the most common error. It means `manifest.json` cannot find the `dist/` folder.
+
+**Cause:** You moved `manifest.json` out of the project folder, or you only downloaded `manifest.json` without the rest of the files.
+
+**Fix:**
+1. Download the **entire repository** (not just `manifest.json`)
+2. Keep all files in the same folder — never move `manifest.json` out
+3. Re-import `manifest.json` in Figma from inside the full project folder
+
+---
+
+### "This plugin is disabled" or "plugin not found"
+
+Re-import the plugin: **Plugins → Development → Import plugin from manifest…**
+
+---
+
+### Works on one PC but not another
+
+- Make sure the **entire folder** (including `dist/`) is on the new computer — not just `manifest.json`
+- Use the **Figma desktop app** on the new machine, not the browser
+- Re-import `manifest.json` on the new machine
+
+---
+
+### "SVG export failed. TextDecoder is not defined"
+
+Reload the development plugin — this fix is already included in the current build.
 
 ---
 
