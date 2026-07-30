@@ -1,3 +1,5 @@
+![FigGrid Banner](docs/cover.png)
+
 # FigGrid — Figma Plugin
 
 **FigGrid** is a Figma plugin that generates editable construction overlays from any selected vector logo or artwork. It reveals anchor points, Bezier handles, outlines, and custom gridlines — all as live, editable Figma layers right inside your frame.
