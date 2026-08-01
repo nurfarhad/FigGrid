@@ -70,6 +70,8 @@ export default function App() {
       ...current,
       ...next,
       modules:   { ...current.modules,   ...next.modules },
+      boxer:     { ...current.boxer,     ...next.boxer },
+      outer:     { ...current.outer,     ...next.outer },
       style:     { ...current.style,     ...next.style },
       gridlines: { ...current.gridlines, ...next.gridlines },
       outlines:  { ...current.outlines,  ...next.outlines },
@@ -88,6 +90,8 @@ export default function App() {
       : { type: 'generate', payload: nextSettings }
     );
   };
+
+  const activeTab = settings.activeTab || 'grider';
 
   return (
     <main className="appShell">
@@ -125,6 +129,30 @@ export default function App() {
         </div>
       </header>
 
+      {/* ── Tab Navigation Bar ──────────────────── */}
+      <div className="tabBarContainer">
+        <div className="tabBar">
+          <button
+            className={`tabButton ${activeTab === 'grider' ? 'active' : ''}`}
+            onClick={() => updateSettings({ activeTab: 'grider' } as SettingsPatch)}
+          >
+            Grider
+          </button>
+          <button
+            className={`tabButton ${activeTab === 'boxer' ? 'active' : ''}`}
+            onClick={() => updateSettings({ activeTab: 'boxer' } as SettingsPatch)}
+          >
+            Boxer
+          </button>
+          <button
+            className={`tabButton ${activeTab === 'outer' ? 'active' : ''}`}
+            onClick={() => updateSettings({ activeTab: 'outer' } as SettingsPatch)}
+          >
+            Outer
+          </button>
+        </div>
+      </div>
+
       {/* ── Scroll Area ─────────────────────────── */}
       <div className="scrollArea">
         {/* Notice / Errors */}
@@ -135,72 +163,188 @@ export default function App() {
           </section>
         )}
 
-        {/* MODULES */}
-        <section>
-          <div className="sectionHeader">
-            <h2>MODULES</h2>
-            <span>{activeModuleCount}/4 active</span>
-          </div>
-          <div className="moduleGrid">
-            {modules.map((module) => {
-              const active = settings.modules[module.key];
-              return (
-                <button
-                  key={module.key}
-                  className={`moduleCard ${active ? 'active' : ''}`}
-                  onClick={() => updateSettings({ modules: { [module.key]: !active } as Partial<ModuleSettings> })}
-                >
-                  <Icon name={module.icon} />
-                  <span>{module.label}</span>
-                </button>
-              );
-            })}
-          </div>
-        </section>
+        {/* ── GRIDER TAB ───────────────────────── */}
+        {activeTab === 'grider' && (
+          <>
+            {/* MODULES */}
+            <section>
+              <div className="sectionHeader">
+                <h2>MODULES</h2>
+                <span>{activeModuleCount}/4 active</span>
+              </div>
+              <div className="moduleGrid">
+                {modules.map((module) => {
+                  const active = settings.modules[module.key];
+                  return (
+                    <button
+                      key={module.key}
+                      className={`moduleCard ${active ? 'active' : ''}`}
+                      onClick={() => updateSettings({ modules: { [module.key]: !active } as Partial<ModuleSettings> })}
+                    >
+                      <Icon name={module.icon} />
+                      <span>{module.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
 
-        {/* STYLE */}
-        <section>
-          <div className="sectionHeader">
-            <h2>STYLE</h2>
-          </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <CustomSlider
-              label="Stroke Size"
-              min={0.5} max={4} step={0.5}
-              value={settings.style.strokeWidth}
-              unit="px"
-              onChange={(strokeWidth) => updateSettings({ style: { strokeWidth } })}
-            />
-            <CustomSlider
-              label="Anchor Points"
-              min={3} max={16} step={1}
-              value={settings.style.pointSize}
-              unit="px"
-              onChange={(pointSize) => updateSettings({ style: { pointSize } })}
-            />
-          </div>
-        </section>
+            {/* STYLE */}
+            <section>
+              <div className="sectionHeader">
+                <h2>STYLE</h2>
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <CustomSlider
+                  label="Stroke Size"
+                  min={0.5} max={4} step={0.5}
+                  value={settings.style.strokeWidth}
+                  unit="px"
+                  onChange={(strokeWidth) => updateSettings({ style: { strokeWidth } })}
+                />
+                <CustomSlider
+                  label="Anchor Points"
+                  min={3} max={16} step={1}
+                  value={settings.style.pointSize}
+                  unit="px"
+                  onChange={(pointSize) => updateSettings({ style: { pointSize } })}
+                />
+              </div>
+            </section>
 
-        {/* GRIDLINES */}
-        <section>
-          <div className="sectionHeader">
-            <h2>GRIDLINES</h2>
-          </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <CustomSlider
-              label="Extend"
-              min={0} max={0.5} step={0.05}
-              value={settings.gridlines.extendPercent}
-              unit="%"
-              onChange={(extendPercent) => updateSettings({ gridlines: { extendPercent } })}
-            />
-            <div className="togglesRow">
-              <ToggleItem label="Bounds" checked={settings.gridlines.includeBounds} onChange={(includeBounds) => updateSettings({ gridlines: { includeBounds } })} />
-              <ToggleItem label="Centers" checked={settings.gridlines.includeCenters} onChange={(includeCenters) => updateSettings({ gridlines: { includeCenters } })} />
-              <ToggleItem label="Diagonals" checked={settings.gridlines.includeDiagonals} onChange={(includeDiagonals) => updateSettings({ gridlines: { includeDiagonals } })} />
-            </div>
-          </div>
-        </section>
+            {/* GRIDLINES */}
+            <section>
+              <div className="sectionHeader">
+                <h2>GRIDLINES</h2>
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <CustomSlider
+                  label="Extend"
+                  min={0} max={0.5} step={0.05}
+                  value={settings.gridlines.extendPercent}
+                  unit="%"
+                  onChange={(extendPercent) => updateSettings({ gridlines: { extendPercent } })}
+                />
+                <div className="togglesRow">
+                  <ToggleItem label="Bounds" checked={settings.gridlines.includeBounds} onChange={(includeBounds) => updateSettings({ gridlines: { includeBounds } })} />
+                  <ToggleItem label="Centers" checked={settings.gridlines.includeCenters} onChange={(includeCenters) => updateSettings({ gridlines: { includeCenters } })} />
+                  <ToggleItem label="Diagonals" checked={settings.gridlines.includeDiagonals} onChange={(includeDiagonals) => updateSettings({ gridlines: { includeDiagonals } })} />
+                </div>
+              </div>
+            </section>
+          </>
+        )}
+
+        {/* ── BOXER TAB ────────────────────────── */}
+        {activeTab === 'boxer' && (
+          <>
+            <section>
+              <div className="sectionHeader">
+                <h2>PIXEL BOX SIZE</h2>
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <CustomSlider
+                  label="Box Size"
+                  min={0.02} max={0.5} step={0.01}
+                  value={settings.boxer.boxSizePercent}
+                  unit="%"
+                  onChange={(boxSizePercent) => updateSettings({ boxer: { boxSizePercent } })}
+                />
+                <div className="presetRow">
+                  {[0.02, 0.05, 0.10, 0.20, 0.50].map((preset) => (
+                    <button
+                      key={preset}
+                      className={`presetPill ${Math.abs(settings.boxer.boxSizePercent - preset) < 0.005 ? 'active' : ''}`}
+                      onClick={() => updateSettings({ boxer: { boxSizePercent: preset } })}
+                    >
+                      {Math.round(preset * 100)}%
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </section>
+
+            <section>
+              <div className="sectionHeader">
+                <h2>GRID MARGIN</h2>
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <CustomSlider
+                  label="Extend Grid"
+                  min={0} max={0.5} step={0.05}
+                  value={settings.boxer.extendPercent}
+                  unit="%"
+                  onChange={(extendPercent) => updateSettings({ boxer: { extendPercent } })}
+                />
+                <CustomSlider
+                  label="Stroke Size"
+                  min={0.5} max={4} step={0.5}
+                  value={settings.boxer.strokeWidth}
+                  unit="px"
+                  onChange={(strokeWidth) => updateSettings({ boxer: { strokeWidth } })}
+                />
+              </div>
+            </section>
+          </>
+        )}
+
+        {/* ── OUTER TAB ────────────────────────── */}
+        {activeTab === 'outer' && (
+          <>
+            <section>
+              <div className="sectionHeader">
+                <h2>SAFE ZONE MARGIN</h2>
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <CustomSlider
+                  label="Clearance Margin"
+                  min={0.05} max={1.0} step={0.05}
+                  value={settings.outer.marginPercent}
+                  unit="%"
+                  onChange={(marginPercent) => updateSettings({ outer: { marginPercent } })}
+                />
+                <div className="presetRow">
+                  {[0.10, 0.25, 0.50, 1.0].map((preset) => (
+                    <button
+                      key={preset}
+                      className={`presetPill ${Math.abs(settings.outer.marginPercent - preset) < 0.01 ? 'active' : ''}`}
+                      onClick={() => updateSettings({ outer: { marginPercent: preset } })}
+                    >
+                      {preset === 1 ? '100% (1X)' : `${Math.round(preset * 100)}%`}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </section>
+
+            <section>
+              <div className="sectionHeader">
+                <h2>CLEARANCE GUIDES</h2>
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <div className="togglesRow">
+                  <ToggleItem
+                    label="Corner Clearance Boxes"
+                    checked={settings.outer.showCornerBoxes}
+                    onChange={(showCornerBoxes) => updateSettings({ outer: { showCornerBoxes } })}
+                  />
+                  <ToggleItem
+                    label="Outer Border"
+                    checked={settings.outer.showOuterBorder}
+                    onChange={(showOuterBorder) => updateSettings({ outer: { showOuterBorder } })}
+                  />
+                </div>
+                <CustomSlider
+                  label="Stroke Size"
+                  min={0.5} max={4} step={0.5}
+                  value={settings.outer.strokeWidth}
+                  unit="px"
+                  onChange={(strokeWidth) => updateSettings({ outer: { strokeWidth } })}
+                />
+              </div>
+            </section>
+          </>
+        )}
       </div>
 
       {/* Action Bar Footer */}

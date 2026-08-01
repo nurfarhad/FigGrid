@@ -17,11 +17,28 @@ export const FIXED_STYLE: GenerationSettings['style'] = {
 };
 
 export const DEFAULT_SETTINGS: GenerationSettings = {
+  activeTab: 'grider',
   modules: {
     anchors: true,
     handles: true,
     outlines: true,
     gridlines: true
+  },
+  boxer: {
+    boxSizePercent: 0.1, // 10% default box size
+    extendPercent: 0.1,  // 10% extension
+    opacity: 0.8,
+    strokeWidth: 1,
+    gridColor: '#FDAD78'
+  },
+  outer: {
+    marginPercent: 0.25, // 25% padding safe zone
+    showCornerBoxes: true,
+    showOuterBorder: true,
+    opacity: 0.9,
+    strokeWidth: 1,
+    borderColor: '#FDAD78',
+    cornerColor: '#3d3d3d'
   },
   style: FIXED_STYLE,
   gridlines: {
@@ -54,7 +71,10 @@ export function mergeSettings(input: unknown): GenerationSettings {
 
   const candidate = input as Partial<GenerationSettings>;
   return {
+    activeTab: candidate.activeTab || defaults.activeTab,
     modules: { ...defaults.modules, ...candidate.modules },
+    boxer: { ...defaults.boxer, ...candidate.boxer },
+    outer: { ...defaults.outer, ...candidate.outer },
     style: {
       ...FIXED_STYLE,
       strokeWidth: candidate.style?.strokeWidth ?? FIXED_STYLE.strokeWidth,

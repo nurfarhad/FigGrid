@@ -180,6 +180,76 @@ button:disabled {
   height: 18px;
 }
 
+/* ── Tab Navigation Bar ───────────────────────────────── */
+.tabBarContainer {
+  padding: 0 16px 10px;
+  flex: 0 0 auto;
+}
+
+.tabBar {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  padding: 4px;
+  height: 44px;
+  border-radius: 14px;
+  background: #121212;
+}
+
+.tabButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--fg-muted);
+  transition: background 140ms, color 140ms, transform 140ms;
+}
+
+.tabButton:hover:not(.active) {
+  color: var(--fg-main);
+  background: #1e1e1e;
+}
+
+.tabButton.active {
+  background: var(--bg-card-on);
+  color: var(--accent-orange);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.tabButton:active {
+  transform: scale(0.96);
+}
+
+/* ── Preset Pills Row ──────────────────────────────────── */
+.presetRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.presetPill {
+  flex: 1;
+  height: 32px;
+  border-radius: 8px;
+  background: #141414;
+  color: var(--fg-muted);
+  font-size: 11px;
+  font-weight: 600;
+  transition: background 140ms, color 140ms;
+}
+
+.presetPill:hover:not(.active) {
+  background: #222222;
+  color: var(--fg-main);
+}
+
+.presetPill.active {
+  background: var(--bg-card-on);
+  color: var(--accent-orange);
+}
+
 /* ── Scroll Area ────────────────────────────────────────── */
 .scrollArea {
   flex: 1 1 auto;

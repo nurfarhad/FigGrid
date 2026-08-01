@@ -23,8 +23,31 @@ export type ModuleSettings = {
   gridlines: boolean;
 };
 
+export type ActiveTab = 'grider' | 'boxer' | 'outer';
+
+export type BoxerSettings = {
+  boxSizePercent: number; // e.g. 0.05 for 5%, 0.10 for 10%
+  extendPercent: number;  // extend outer grid
+  opacity: number;
+  strokeWidth: number;
+  gridColor: string;
+};
+
+export type OuterSettings = {
+  marginPercent: number; // e.g. 0.25 for 25% padding safe zone
+  showCornerBoxes: boolean;
+  showOuterBorder: boolean;
+  opacity: number;
+  strokeWidth: number;
+  borderColor: string;
+  cornerColor: string;
+};
+
 export type GenerationSettings = {
+  activeTab: ActiveTab;
   modules: ModuleSettings;
+  boxer: BoxerSettings;
+  outer: OuterSettings;
   style: {
     guideColor: string;
     anchorColor: string;

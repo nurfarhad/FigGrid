@@ -60,40 +60,55 @@ export function createOverlay(context: OverlayContext): GenerationResult {
   let circleGuidesCreated = 0;
   let gridlinesCreated = 0;
 
-  if (settings.modules.gridlines) {
-    const gridlines = generateGridlines(offsetGeometry(geometry, offset), settings);
-    const nodes = createGridlineNodes(gridlines, settings);
-    gridlinesCreated = nodes.length;
-    const group = groupIfAny(nodes, `${MODULE_PREFIX} Gridlines`);
-    if (group) moduleGroups.push(group);
-  }
+  const tab = settings.activeTab || 'grider';
 
-  if (settings.modules.outlines) {
-    const outlineNode = createOutlineNode(geometry, settings, offset);
-    if (outlineNode) {
-      outlinesCreated = geometry.outlineSegments.length;
-      const outlineNodes = [outlineNode];
-      const circleNodes = createCircleGuideNodes(geometry, settings, offset);
-      circleGuidesCreated = circleNodes.length;
-      const circleGroup = groupIfAny(circleNodes, `${MODULE_PREFIX} Circles`);
-      if (circleGroup) outlineNodes.push(circleGroup);
-      const group = groupIfAny(outlineNodes, `${MODULE_PREFIX} Outlines`);
+  if (tab === 'boxer') {
+    const nodes = createBoxerOverlayNodes(geometry, settings, offset);
+    gridlinesCreated = nodes.length;
+    const group = groupIfAny(nodes, `${MODULE_PREFIX} Boxer Grid`);
+    if (group) moduleGroups.push(group);
+  } else if (tab === 'outer') {
+    const nodes = createOuterOverlayNodes(geometry, settings, offset);
+    gridlinesCreated = nodes.length;
+    const group = groupIfAny(nodes, `${MODULE_PREFIX} Outer SafeZone`);
+    if (group) moduleGroups.push(group);
+  } else {
+    // Grider Mode (default)
+    if (settings.modules.gridlines) {
+      const gridlines = generateGridlines(offsetGeometry(geometry, offset), settings);
+      const nodes = createGridlineNodes(gridlines, settings);
+      gridlinesCreated = nodes.length;
+      const group = groupIfAny(nodes, `${MODULE_PREFIX} Gridlines`);
       if (group) moduleGroups.push(group);
     }
-  }
 
-  if (settings.modules.handles) {
-    const nodes = createHandleNodes(geometry, settings, offset);
-    handlesCreated = nodes.length;
-    const group = groupIfAny(nodes, `${MODULE_PREFIX} Handles`);
-    if (group) moduleGroups.push(group);
-  }
+    if (settings.modules.outlines) {
+      const outlineNode = createOutlineNode(geometry, settings, offset);
+      if (outlineNode) {
+        outlinesCreated = geometry.outlineSegments.length;
+        const outlineNodes = [outlineNode];
+        const circleNodes = createCircleGuideNodes(geometry, settings, offset);
+        circleGuidesCreated = circleNodes.length;
+        const circleGroup = groupIfAny(circleNodes, `${MODULE_PREFIX} Circles`);
+        if (circleGroup) outlineNodes.push(circleGroup);
+        const group = groupIfAny(outlineNodes, `${MODULE_PREFIX} Outlines`);
+        if (group) moduleGroups.push(group);
+      }
+    }
 
-  if (settings.modules.anchors) {
-    const nodes = createAnchorNodes(geometry, settings, offset);
-    anchorsCreated = nodes.length;
-    const group = groupIfAny(nodes, `${MODULE_PREFIX} Anchors`);
-    if (group) moduleGroups.push(group);
+    if (settings.modules.handles) {
+      const nodes = createHandleNodes(geometry, settings, offset);
+      handlesCreated = nodes.length;
+      const group = groupIfAny(nodes, `${MODULE_PREFIX} Handles`);
+      if (group) moduleGroups.push(group);
+    }
+
+    if (settings.modules.anchors) {
+      const nodes = createAnchorNodes(geometry, settings, offset);
+      anchorsCreated = nodes.length;
+      const group = groupIfAny(nodes, `${MODULE_PREFIX} Anchors`);
+      if (group) moduleGroups.push(group);
+    }
   }
 
   if (moduleGroups.length === 0) {
@@ -462,4 +477,100 @@ function offsetGeometry(geometry: LogoGeometry, offset: Point): LogoGeometry {
     }),
     keyPoints: geometry.keyPoints.map(mapPoint)
   };
+}
+
+function createBoxerOverlayNodes(geometry: LogoGeometry, settings: GenerationSettings, offset: Point): SceneNode[] {
+  const nodes: SceneNode[] = [];
+  const boxer = settings.boxer;
+  const bounds = geometry.bounds;
+
+  const baseDimension = Math.min(bounds.width, bounds.height);
+  const boxSize = Math.max(4, baseDimension * (boxer.boxSizePercent || 0.1));
+  const extend = Math.max(0, baseDimension * (boxer.extendPercent || 0));
+
+  const startX = bounds.minX + offset.x - extend;
+  const endX   = bounds.maxX + offset.x + extend;
+  const startY = bounds.minY + offset.y - extend;
+  const endY   = bounds.maxY + offset.y + extend;
+
+  const width  = endX - startX;
+  const height = endY - startY;
+
+  // Vertical lines
+  for (let x = startX; x <= endX + 0.5; x += boxSize) {
+    nodes.push(createSvgLineNode(
+      { x, y: startY },
+      { x, y: endY },
+      boxer.gridColor || '#FDAD78',
+      boxer.strokeWidth || 1,
+      boxer.opacity || 0.8,
+      'Boxer Gridline V'
+    ));
+  }
+
+  // Horizontal lines
+  for (let y = startY; y <= endY + 0.5; y += boxSize) {
+    nodes.push(createSvgLineNode(
+      { x: startX, y },
+      { x: endX, y },
+      boxer.gridColor || '#FDAD78',
+      boxer.strokeWidth || 1,
+      boxer.opacity || 0.8,
+      'Boxer Gridline H'
+    ));
+  }
+
+  return nodes;
+}
+
+function createOuterOverlayNodes(geometry: LogoGeometry, settings: GenerationSettings, offset: Point): SceneNode[] {
+  const nodes: SceneNode[] = [];
+  const outer = settings.outer;
+  const bounds = geometry.bounds;
+
+  const baseDimension = Math.min(bounds.width, bounds.height);
+  const margin = Math.max(2, baseDimension * (outer.marginPercent || 0.25));
+
+  const x = bounds.minX + offset.x - margin;
+  const y = bounds.minY + offset.y - margin;
+  const w = bounds.width + margin * 2;
+  const h = bounds.height + margin * 2;
+
+  // Outer Safe Zone Boundary Rectangle
+  if (outer.showOuterBorder !== false) {
+    const borderNode = figma.createRectangle();
+    borderNode.name = 'Outer Safe Zone Boundary';
+    borderNode.resize(w, h);
+    borderNode.x = x;
+    borderNode.y = y;
+    borderNode.fills = [];
+    applyStroke(borderNode, outer.borderColor || '#FDAD78', Math.max(0.5, outer.strokeWidth || 1), outer.opacity || 0.9);
+    borderNode.strokeAlign = 'OUTSIDE';
+    borderNode.dashPattern = [4, 4];
+    nodes.push(borderNode);
+  }
+
+  // Shaded Corner Clearance Boxes
+  if (outer.showCornerBoxes !== false && margin > 1) {
+    const cornerPositions = [
+      { cx: x, cy: y, name: 'Safe Zone Top-Left' },
+      { cx: x + w - margin, cy: y, name: 'Safe Zone Top-Right' },
+      { cx: x, cy: y + h - margin, name: 'Safe Zone Bottom-Left' },
+      { cx: x + w - margin, cy: y + h - margin, name: 'Safe Zone Bottom-Right' },
+    ];
+
+    for (const corner of cornerPositions) {
+      const cornerNode = figma.createRectangle();
+      cornerNode.name = corner.name;
+      cornerNode.resize(margin, margin);
+      cornerNode.x = corner.cx;
+      cornerNode.y = corner.cy;
+      cornerNode.fills = [solidPaint(outer.cornerColor || '#3d3d3d', 0.45)];
+      applyStroke(cornerNode, outer.borderColor || '#FDAD78', 0.8, 0.6);
+      cornerNode.strokeAlign = 'INSIDE';
+      nodes.push(cornerNode);
+    }
+  }
+
+  return nodes;
 }
