@@ -139,14 +139,22 @@ button:disabled {
   color: #ffffff;
   letter-spacing: 0.05em;
   text-transform: uppercase;
+  transition: border-color 220ms ease;
 }
+
+.statusPill.ready { border-color: rgba(40, 144, 255, 0.35); }
+.statusPill.busy  { border-color: rgba(253, 173, 120, 0.35); }
 
 .statusDot {
   width: 6px;
   height: 6px;
   border-radius: 99px;
-  background: var(--s-ready);
+  background: var(--s-idle);
+  transition: background 220ms ease;
 }
+
+.statusDot.ready { background: var(--s-ready); }
+.statusDot.busy  { background: var(--accent-orange); }
 
 .iconButton {
   display: grid;
@@ -155,11 +163,16 @@ button:disabled {
   height: 28px;
   border-radius: 6px;
   color: #777777;
-  transition: color 120ms;
+  transition: color 120ms, background 120ms, transform 120ms;
 }
 
 .iconButton:hover {
   color: var(--fg-main);
+  background: #2a2a2a;
+}
+
+.iconButton:active {
+  transform: scale(0.92);
 }
 
 .iconButton .icon {
@@ -190,6 +203,12 @@ button:disabled {
   color: #ff8595;
   font-size: 11px;
   line-height: 15px;
+  animation: noticeIn 180ms ease-out both;
+}
+
+@keyframes noticeIn {
+  from { opacity: 0; transform: translateY(-4px); }
+  to   { opacity: 1; transform: translateY(0); }
 }
 
 .notice p {
@@ -240,13 +259,14 @@ button:disabled {
   border-radius: var(--r-card);
   background: var(--bg-card-off);
   color: var(--fg-muted);
-  transition: background 140ms, color 140ms;
+  transition: background 140ms, color 140ms, transform 140ms, box-shadow 140ms;
 }
 
 .moduleCard .icon {
   width: 22px;
   height: 22px;
   color: #666666;
+  transition: color 140ms;
 }
 
 .moduleCard span {
@@ -257,6 +277,7 @@ button:disabled {
 .moduleCard.active {
   background: var(--bg-card-on);
   color: var(--fg-text-active);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 
 .moduleCard.active .icon {
@@ -266,6 +287,10 @@ button:disabled {
 .moduleCard:hover:not(.active) {
   background: #1e1e1e;
   color: var(--fg-main);
+}
+
+.moduleCard:active:not(:disabled) {
+  transform: scale(0.95);
 }
 
 /* ── Custom Slider Row ──────────────────────────────────── */
@@ -296,6 +321,7 @@ button:disabled {
   background: var(--bg-track-on);
   border-radius: var(--r-card) 0 0 var(--r-card);
   pointer-events: none;
+  transition: width 60ms linear;
 }
 
 .sliderLabelOver {
@@ -329,6 +355,17 @@ button:disabled {
   font-size: 13px;
   font-weight: 500;
   color: var(--fg-muted);
+  will-change: transform;
+}
+
+.valuePill.pop {
+  animation: pillPop 180ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+@keyframes pillPop {
+  0%   { transform: scale(1); }
+  50%  { transform: scale(1.08); }
+  100% { transform: scale(1); }
 }
 
 .nativeRangeInput {
@@ -363,6 +400,11 @@ button:disabled {
   font-size: 12px;
   font-weight: 500;
   color: var(--fg-muted);
+  transition: color 140ms;
+}
+
+.toggleItem:hover span {
+  color: var(--fg-text-active);
 }
 
 .toggleItem input {
@@ -374,7 +416,7 @@ button:disabled {
   width: 34px;
   height: 20px;
   border-radius: var(--r-pill);
-  background: #0f0f0f;
+  background: #141414;
   transition: background 140ms;
 }
 
@@ -386,16 +428,17 @@ button:disabled {
   height: 14px;
   border-radius: 99px;
   background: #383838;
-  transition: transform 140ms, background 140ms;
+  transition: transform 140ms cubic-bezier(0.34, 1.4, 0.64, 1), background 140ms;
 }
 
 .toggleItem input:checked+.toggleSwitch {
-  background: #0f0f0f;
+  background: rgba(253, 173, 120, 0.15);
 }
 
 .toggleItem input:checked+.toggleSwitch .toggleSwitchThumb {
   transform: translateX(14px);
   background: var(--accent-orange);
+  box-shadow: 0 1px 6px rgba(253, 173, 120, 0.45);
 }
 
 /* ── Action Bar Footer ─────────────────────────────────── */
@@ -405,6 +448,7 @@ button:disabled {
   gap: 10px;
   padding: 14px 16px;
   background: var(--bg-base);
+  border-top: 1px solid #2a2a2a;
 }
 
 .actionBtn {
@@ -417,7 +461,8 @@ button:disabled {
   font-size: 13px;
   font-weight: 600;
   white-space: nowrap;
-  transition: opacity 120ms, background 120ms;
+  transition: opacity 120ms, background 120ms, transform 120ms, box-shadow 120ms;
+  will-change: transform;
 }
 
 .btnClear {
@@ -439,10 +484,24 @@ button:disabled {
   background: var(--accent-orange);
   color: var(--accent-orange-text);
   font-weight: 700;
+  box-shadow: 0 2px 12px rgba(253, 173, 120, 0.25);
 }
 
 .actionBtn:hover:not(:disabled) {
-  opacity: 0.9;
+  opacity: 0.88;
+}
+
+.actionBtn:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.btnGenerateAll:hover:not(:disabled) {
+  opacity: 1;
+  box-shadow: 0 4px 20px rgba(253, 173, 120, 0.45);
+}
+
+.btnGenerateAll:disabled {
+  box-shadow: none;
 }
 
 .icon {

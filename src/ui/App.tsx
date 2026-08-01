@@ -63,6 +63,7 @@ export default function App() {
   const canGenerate       = selection.ok && !busy;
   const activeModuleCount = useMemo(() => Object.values(settings.modules).filter(Boolean).length, [settings.modules]);
   const statusText        = busy ? busyLabel || 'WORKING' : selection.ok ? 'READY' : 'SELECT';
+  const statusState       = busy ? 'busy' : selection.ok ? 'ready' : 'idle';
 
   const updateSettings = (next: SettingsPatch) => {
     setSettings((current) => ({
@@ -94,13 +95,13 @@ export default function App() {
       <header className="topBar">
         <div className="selectionGroup">
           <Icon name={selection.ok ? 'target' : 'layers'} />
-          <span className="selectionTitle">
+          <span className={`selectionTitle ${selection.ok ? 'ready' : ''}`}>
             {selection.ok ? (selection.nodeName || 'SELECTED VECTOR').toUpperCase() : 'NO VECTOR SELECTED'}
           </span>
         </div>
         <div className="topTools">
-          <span className="statusPill">
-            <span className="statusDot" />
+          <span className={`statusPill ${statusState}`}>
+            <span className={`statusDot ${statusState}`} />
             <span>{statusText}</span>
           </span>
           <button
@@ -266,7 +267,7 @@ function CustomSlider({
           onChange={(e) => onChange(Number(e.currentTarget.value))}
         />
       </div>
-      {unit !== '%' && <div className="valuePill">{textLabel}</div>}
+      {unit !== '%' && <div key={value} className="valuePill pop">{textLabel}</div>}
     </div>
   );
 }

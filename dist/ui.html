@@ -402,27 +402,27 @@
 
     <script>
       var settings = {
-        modules: { anchors: true, handles: false, outlines: false, gridlines: false },
+        modules: { anchors: true, handles: true, outlines: true, gridlines: true },
         style: {
-          guideColor: "#8d99ae",
+          guideColor: "#000000",
           anchorColor: "#ffffff",
           anchorStrokeColor: "#111827",
-          handleColor: "#9ca3af",
-          handlePointColor: "#ffffff",
-          outlineColor: "#111827",
-          gridlineColor: "#6b7280",
+          handleColor: "#00bfff",
+          handlePointColor: "#00bfff",
+          outlineColor: "#00bfff",
+          gridlineColor: "#000000",
           opacity: 1,
-          strokeWidth: 1.5,
-          pointSize: 7
+          strokeWidth: 1,
+          pointSize: 6
         },
         gridlines: {
           sensitivity: 4,
           density: "balanced",
-          extendPercent: 0.25,
+          extendPercent: 0.2,
           includeBounds: true,
-          includeCenters: false,
+          includeCenters: true,
           includeDiagonals: false,
-          maxLines: 100
+          maxLines: 80
         },
         outlines: { completeCircles: true },
         output: { lockOverlay: false, clearPrevious: true, placeMode: "overlay-original", offsetX: 80 }
