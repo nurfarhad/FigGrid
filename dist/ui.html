@@ -297,96 +297,211 @@
         </div>
       </header>
 
+      <!-- Tab Navigation Bar -->
+      <div class="tabBarContainer">
+        <div class="tabBar">
+          <button id="tab-btn-grider" class="tabButton active" data-tab="grider">Grider</button>
+          <button id="tab-btn-boxer" class="tabButton" data-tab="boxer">Boxer</button>
+          <button id="tab-btn-outer" class="tabButton" data-tab="outer">Outer</button>
+        </div>
+      </div>
+
       <!-- Main Body -->
       <div class="scrollArea">
         <section id="notice" class="notice"></section>
 
-        <!-- MODULES -->
-        <section>
-          <div class="sectionHeader">
-            <h2>MODULES</h2>
-            <span id="moduleCount">1/4 active</span>
-          </div>
-          <div class="moduleGrid">
-            <button class="moduleCard active" data-module="anchors">
-              <svg class="icon"><use href="#i-anchor"></use></svg>
-              <span>Anchors</span>
-            </button>
-            <button class="moduleCard" data-module="handles">
-              <svg class="icon"><use href="#i-handles"></use></svg>
-              <span>Handles</span>
-            </button>
-            <button class="moduleCard" data-module="outlines">
-              <svg class="icon"><use href="#i-outline"></use></svg>
-              <span>Outlines</span>
-            </button>
-            <button class="moduleCard" data-module="gridlines">
-              <svg class="icon"><use href="#i-grid"></use></svg>
-              <span>Gridlines</span>
-            </button>
-          </div>
-        </section>
-
-        <!-- STYLE -->
-        <section>
-          <div class="sectionHeader">
-            <h2>STYLE</h2>
-          </div>
-          <div style="display: flex; flex-direction: column; gap: 8px;">
-            <div class="sliderRowContainer">
-              <div class="customSliderTrack" id="track-stroke">
-                <div id="fill-stroke" class="sliderFill" style="width: 28.5%;"></div>
-                <span class="sliderLabelOver">Stroke Size</span>
-                <input id="strokeWidth" class="nativeRangeInput" type="range" min="0.5" max="4" step="0.5" value="1.5">
-              </div>
-              <div id="strokeValue" class="valuePill">1.5 px</div>
+        <!-- GRIDER TAB VIEW -->
+        <div id="tab-view-grider">
+          <!-- MODULES -->
+          <section>
+            <div class="sectionHeader">
+              <h2>MODULES</h2>
+              <span id="moduleCount">4/4 active</span>
             </div>
-
-            <div class="sliderRowContainer">
-              <div class="customSliderTrack" id="track-point">
-                <div id="fill-point" class="sliderFill" style="width: 30.7%;"></div>
-                <span class="sliderLabelOver">Anchor Points</span>
-                <input id="pointSize" class="nativeRangeInput" type="range" min="3" max="16" step="1" value="7">
-              </div>
-              <div id="pointValue" class="valuePill">7 px</div>
+            <div class="moduleGrid">
+              <button class="moduleCard active" data-module="anchors">
+                <svg class="icon"><use href="#i-anchor"></use></svg>
+                <span>Anchors</span>
+              </button>
+              <button class="moduleCard active" data-module="handles">
+                <svg class="icon"><use href="#i-handles"></use></svg>
+                <span>Handles</span>
+              </button>
+              <button class="moduleCard active" data-module="outlines">
+                <svg class="icon"><use href="#i-outline"></use></svg>
+                <span>Outlines</span>
+              </button>
+              <button class="moduleCard active" data-module="gridlines">
+                <svg class="icon"><use href="#i-grid"></use></svg>
+                <span>Gridlines</span>
+              </button>
             </div>
-          </div>
-        </section>
+          </section>
 
-        <!-- GRIDLINES -->
-        <section>
-          <div class="sectionHeader">
-            <h2>GRIDLINES</h2>
-          </div>
-          <div style="display: flex; flex-direction: column; gap: 10px;">
-            <div class="sliderRowContainer">
-              <div class="customSliderTrack" id="track-extend">
-                <div id="fill-extend" class="sliderFill" style="width: 50%;"></div>
-                <span class="sliderLabelOver">Extend</span>
-                <span id="extendValue" class="sliderValueRightOver">50%</span>
-                <input id="extendPercent" class="nativeRangeInput" type="range" min="0" max="0.5" step="0.05" value="0.25">
+          <!-- STYLE -->
+          <section style="margin-top: 16px;">
+            <div class="sectionHeader">
+              <h2>STYLE</h2>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 8px;">
+              <div class="sliderRowContainer">
+                <div class="customSliderTrack" id="track-stroke">
+                  <div id="fill-stroke" class="sliderFill" style="width: 28.5%;"></div>
+                  <span class="sliderLabelOver">Stroke Size</span>
+                  <input id="strokeWidth" class="nativeRangeInput" type="range" min="0.5" max="4" step="0.5" value="1.0">
+                </div>
+                <div id="strokeValue" class="valuePill">1 px</div>
+              </div>
+
+              <div class="sliderRowContainer">
+                <div class="customSliderTrack" id="track-point">
+                  <div id="fill-point" class="sliderFill" style="width: 30.7%;"></div>
+                  <span class="sliderLabelOver">Anchor Points</span>
+                  <input id="pointSize" class="nativeRangeInput" type="range" min="3" max="16" step="1" value="6">
+                </div>
+                <div id="pointValue" class="valuePill">6 px</div>
               </div>
             </div>
+          </section>
 
-            <div class="togglesRow">
-              <label class="toggleItem">
-                <span>Bounds</span>
-                <input id="includeBounds" type="checkbox">
-                <span class="toggleSwitch"><span class="toggleSwitchThumb"></span></span>
-              </label>
-              <label class="toggleItem">
-                <span>Centers</span>
-                <input id="includeCenters" type="checkbox">
-                <span class="toggleSwitch"><span class="toggleSwitchThumb"></span></span>
-              </label>
-              <label class="toggleItem">
-                <span>Diagonals</span>
-                <input id="includeDiagonals" type="checkbox">
-                <span class="toggleSwitch"><span class="toggleSwitchThumb"></span></span>
-              </label>
+          <!-- GRIDLINES -->
+          <section style="margin-top: 16px;">
+            <div class="sectionHeader">
+              <h2>GRIDLINES</h2>
             </div>
-          </div>
-        </section>
+            <div style="display: flex; flex-direction: column; gap: 10px;">
+              <div class="sliderRowContainer">
+                <div class="customSliderTrack" id="track-extend">
+                  <div id="fill-extend" class="sliderFill" style="width: 40%;"></div>
+                  <span class="sliderLabelOver">Extend</span>
+                  <span id="extendValue" class="sliderValueRightOver">20%</span>
+                  <input id="extendPercent" class="nativeRangeInput" type="range" min="0" max="0.5" step="0.05" value="0.2">
+                </div>
+              </div>
+
+              <div class="togglesRow">
+                <label class="toggleItem">
+                  <span>Bounds</span>
+                  <input id="includeBounds" type="checkbox" checked>
+                  <span class="toggleSwitch"><span class="toggleSwitchThumb"></span></span>
+                </label>
+                <label class="toggleItem">
+                  <span>Centers</span>
+                  <input id="includeCenters" type="checkbox" checked>
+                  <span class="toggleSwitch"><span class="toggleSwitchThumb"></span></span>
+                </label>
+                <label class="toggleItem">
+                  <span>Diagonals</span>
+                  <input id="includeDiagonals" type="checkbox">
+                  <span class="toggleSwitch"><span class="toggleSwitchThumb"></span></span>
+                </label>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <!-- BOXER TAB VIEW -->
+        <div id="tab-view-boxer" style="display: none;">
+          <section>
+            <div class="sectionHeader">
+              <h2>PIXEL BOX SIZE</h2>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 10px;">
+              <div class="sliderRowContainer">
+                <div class="customSliderTrack" id="track-boxer-size">
+                  <div id="fill-boxer-size" class="sliderFill" style="width: 20%;"></div>
+                  <span class="sliderLabelOver">Box Size</span>
+                  <span id="boxerSizeValue" class="sliderValueRightOver">10%</span>
+                  <input id="boxerBoxSize" class="nativeRangeInput" type="range" min="0.02" max="0.5" step="0.01" value="0.10">
+                </div>
+              </div>
+              <div class="presetRow">
+                <button class="presetPill" data-boxer-preset="0.02">2%</button>
+                <button class="presetPill" data-boxer-preset="0.05">5%</button>
+                <button class="presetPill active" data-boxer-preset="0.10">10%</button>
+                <button class="presetPill" data-boxer-preset="0.20">20%</button>
+                <button class="presetPill" data-boxer-preset="0.50">50%</button>
+              </div>
+            </div>
+          </section>
+
+          <section style="margin-top: 16px;">
+            <div class="sectionHeader">
+              <h2>GRID MARGIN</h2>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 8px;">
+              <div class="sliderRowContainer">
+                <div class="customSliderTrack" id="track-boxer-extend">
+                  <div id="fill-boxer-extend" class="sliderFill" style="width: 20%;"></div>
+                  <span class="sliderLabelOver">Extend Grid</span>
+                  <span id="boxerExtendValue" class="sliderValueRightOver">10%</span>
+                  <input id="boxerExtendPercent" class="nativeRangeInput" type="range" min="0" max="0.5" step="0.05" value="0.10">
+                </div>
+              </div>
+              <div class="sliderRowContainer">
+                <div class="customSliderTrack" id="track-boxer-stroke">
+                  <div id="fill-boxer-stroke" class="sliderFill" style="width: 28.5%;"></div>
+                  <span class="sliderLabelOver">Stroke Size</span>
+                  <input id="boxerStrokeWidth" class="nativeRangeInput" type="range" min="0.5" max="4" step="0.5" value="1.0">
+                </div>
+                <div id="boxerStrokeValue" class="valuePill">1 px</div>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <!-- OUTER TAB VIEW -->
+        <div id="tab-view-outer" style="display: none;">
+          <section>
+            <div class="sectionHeader">
+              <h2>SAFE ZONE MARGIN</h2>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 10px;">
+              <div class="sliderRowContainer">
+                <div class="customSliderTrack" id="track-outer-margin">
+                  <div id="fill-outer-margin" class="sliderFill" style="width: 25%;"></div>
+                  <span class="sliderLabelOver">Clearance Margin</span>
+                  <span id="outerMarginValue" class="sliderValueRightOver">25%</span>
+                  <input id="outerMarginPercent" class="nativeRangeInput" type="range" min="0.05" max="1.0" step="0.05" value="0.25">
+                </div>
+              </div>
+              <div class="presetRow">
+                <button class="presetPill" data-outer-preset="0.10">10%</button>
+                <button class="presetPill active" data-outer-preset="0.25">25%</button>
+                <button class="presetPill" data-outer-preset="0.50">50%</button>
+                <button class="presetPill" data-outer-preset="1.0">100%</button>
+              </div>
+            </div>
+          </section>
+
+          <section style="margin-top: 16px;">
+            <div class="sectionHeader">
+              <h2>CLEARANCE GUIDES</h2>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 10px;">
+              <div class="togglesRow">
+                <label class="toggleItem">
+                  <span>Corner Clearance Boxes</span>
+                  <input id="outerShowCornerBoxes" type="checkbox" checked>
+                  <span class="toggleSwitch"><span class="toggleSwitchThumb"></span></span>
+                </label>
+                <label class="toggleItem">
+                  <span>Outer Border</span>
+                  <input id="outerShowOuterBorder" type="checkbox" checked>
+                  <span class="toggleSwitch"><span class="toggleSwitchThumb"></span></span>
+                </label>
+              </div>
+              <div class="sliderRowContainer">
+                <div class="customSliderTrack" id="track-outer-stroke">
+                  <div id="fill-outer-stroke" class="sliderFill" style="width: 28.5%;"></div>
+                  <span class="sliderLabelOver">Stroke Size</span>
+                  <input id="outerStrokeWidth" class="nativeRangeInput" type="range" min="0.5" max="4" step="0.5" value="1.0">
+                </div>
+                <div id="outerStrokeValue" class="valuePill">1 px</div>
+              </div>
+            </div>
+          </section>
+        </div>
       </div>
 
       <!-- Action Bar Footer -->
@@ -445,12 +560,42 @@
         "pointSize", "pointValue", "fill-point",
         "extendPercent", "extendValue", "fill-extend",
         "includeBounds", "includeCenters", "includeDiagonals",
+        "boxerBoxSize", "boxerSizeValue", "fill-boxer-size",
+        "boxerExtendPercent", "boxerExtendValue", "fill-boxer-extend",
+        "boxerStrokeWidth", "boxerStrokeValue", "fill-boxer-stroke",
+        "outerMarginPercent", "outerMarginValue", "fill-outer-margin",
+        "outerShowCornerBoxes", "outerShowOuterBorder",
+        "outerStrokeWidth", "outerStrokeValue", "fill-outer-stroke",
         "clear", "generate", "generateAll"
       ].forEach(function (id) {
         ids[id] = document.getElementById(id);
       });
 
       var moduleCards = Array.prototype.slice.call(document.querySelectorAll("[data-module]"));
+      var tabBtns = Array.prototype.slice.call(document.querySelectorAll("[data-tab]"));
+      var boxerPresets = Array.prototype.slice.call(document.querySelectorAll("[data-boxer-preset]"));
+      var outerPresets = Array.prototype.slice.call(document.querySelectorAll("[data-outer-preset]"));
+
+      tabBtns.forEach(function (btn) {
+        btn.onclick = function () {
+          settings.activeTab = btn.getAttribute("data-tab");
+          saveAndRender();
+        };
+      });
+
+      boxerPresets.forEach(function (btn) {
+        btn.onclick = function () {
+          settings.boxer.boxSizePercent = Number(btn.getAttribute("data-boxer-preset"));
+          saveAndRender();
+        };
+      });
+
+      outerPresets.forEach(function (btn) {
+        btn.onclick = function () {
+          settings.outer.marginPercent = Number(btn.getAttribute("data-outer-preset"));
+          saveAndRender();
+        };
+      });
 
       window.onmessage = function (event) {
         var message = event.data.pluginMessage;
@@ -502,6 +647,15 @@
       bindCheckbox("includeBounds", "gridlines", "includeBounds");
       bindCheckbox("includeCenters", "gridlines", "includeCenters");
       bindCheckbox("includeDiagonals", "gridlines", "includeDiagonals");
+
+      bindRange("boxerBoxSize", "boxer", "boxSizePercent", "boxer-size", "%");
+      bindRange("boxerExtendPercent", "boxer", "extendPercent", "boxer-extend", "%");
+      bindRange("boxerStrokeWidth", "boxer", "strokeWidth", "boxer-stroke", "px");
+
+      bindRange("outerMarginPercent", "outer", "marginPercent", "outer-margin", "%");
+      bindCheckbox("outerShowCornerBoxes", "outer", "showCornerBoxes");
+      bindCheckbox("outerShowOuterBorder", "outer", "showOuterBorder");
+      bindRange("outerStrokeWidth", "outer", "strokeWidth", "outer-stroke", "px");
 
       function bindRange(id, group, key, nameKey, type) {
         ids[id].oninput = function () {
@@ -565,22 +719,53 @@
       }
 
       function renderSettings() {
-        var activeCount = 0;
-        moduleCards.forEach(function (card) {
-          var key = card.getAttribute("data-module");
-          var active = !!settings.modules[key];
-          if (active) activeCount += 1;
-          card.classList.toggle("active", active);
+        var tab = settings.activeTab || "grider";
+        tabBtns.forEach(function (btn) {
+          btn.classList.toggle("active", btn.getAttribute("data-tab") === tab);
         });
-        ids.moduleCount.textContent = activeCount + "/4 active";
 
-        updateCustomSlider("strokeWidth", "stroke", settings.style.strokeWidth, settings.style.strokeWidth + " px");
-        updateCustomSlider("pointSize", "point", settings.style.pointSize, settings.style.pointSize + " px");
-        updateCustomSlider("extendPercent", "extend", settings.gridlines.extendPercent, formatPercent(settings.gridlines.extendPercent));
+        document.getElementById("tab-view-grider").style.display = tab === "grider" ? "block" : "none";
+        document.getElementById("tab-view-boxer").style.display  = tab === "boxer"  ? "block" : "none";
+        document.getElementById("tab-view-outer").style.display  = tab === "outer"  ? "block" : "none";
 
-        ids.includeBounds.checked = !!settings.gridlines.includeBounds;
-        ids.includeCenters.checked = !!settings.gridlines.includeCenters;
-        ids.includeDiagonals.checked = !!settings.gridlines.includeDiagonals;
+        if (tab === "grider") {
+          var activeCount = 0;
+          moduleCards.forEach(function (card) {
+            var key = card.getAttribute("data-module");
+            var active = !!settings.modules[key];
+            if (active) activeCount += 1;
+            card.classList.toggle("active", active);
+          });
+          ids.moduleCount.textContent = activeCount + "/4 active";
+
+          updateCustomSlider("strokeWidth", "stroke", settings.style.strokeWidth, settings.style.strokeWidth + " px");
+          updateCustomSlider("pointSize", "point", settings.style.pointSize, settings.style.pointSize + " px");
+          updateCustomSlider("extendPercent", "extend", settings.gridlines.extendPercent, formatPercent(settings.gridlines.extendPercent));
+
+          ids.includeBounds.checked = !!settings.gridlines.includeBounds;
+          ids.includeCenters.checked = !!settings.gridlines.includeCenters;
+          ids.includeDiagonals.checked = !!settings.gridlines.includeDiagonals;
+        } else if (tab === "boxer") {
+          updateCustomSlider("boxerBoxSize", "boxer-size", settings.boxer.boxSizePercent, formatPercent(settings.boxer.boxSizePercent));
+          updateCustomSlider("boxerExtendPercent", "boxer-extend", settings.boxer.extendPercent, formatPercent(settings.boxer.extendPercent));
+          updateCustomSlider("boxerStrokeWidth", "boxer-stroke", settings.boxer.strokeWidth, settings.boxer.strokeWidth + " px");
+
+          boxerPresets.forEach(function (btn) {
+            var val = Number(btn.getAttribute("data-boxer-preset"));
+            btn.classList.toggle("active", Math.abs(settings.boxer.boxSizePercent - val) < 0.005);
+          });
+        } else if (tab === "outer") {
+          updateCustomSlider("outerMarginPercent", "outer-margin", settings.outer.marginPercent, formatPercent(settings.outer.marginPercent));
+          updateCustomSlider("outerStrokeWidth", "outer-stroke", settings.outer.strokeWidth, settings.outer.strokeWidth + " px");
+
+          ids.outerShowCornerBoxes.checked = !!settings.outer.showCornerBoxes;
+          ids.outerShowOuterBorder.checked = !!settings.outer.showOuterBorder;
+
+          outerPresets.forEach(function (btn) {
+            var val = Number(btn.getAttribute("data-outer-preset"));
+            btn.classList.toggle("active", Math.abs(settings.outer.marginPercent - val) < 0.01);
+          });
+        }
 
         renderActions();
       }
@@ -608,8 +793,10 @@
       }
 
       function renderActions() {
+        var tab = settings.activeTab || "grider";
         var activeCount = Object.keys(settings.modules).filter(function (key) { return settings.modules[key]; }).length;
-        ids.generate.disabled = busy || !selection.ok || activeCount === 0;
+        var canGenerate = selection.ok && (tab !== "grider" || activeCount > 0);
+        ids.generate.disabled = busy || !canGenerate;
         ids.generateAll.disabled = busy || !selection.ok;
         ids.clear.disabled = busy;
       }
@@ -630,7 +817,10 @@
       function mergeSettings(input) {
         input = input || {};
         return {
+          activeTab: input.activeTab || defaultSettings.activeTab,
           modules: Object.assign({}, defaultSettings.modules, input.modules || {}),
+          boxer: Object.assign({}, defaultSettings.boxer, input.boxer || {}),
+          outer: Object.assign({}, defaultSettings.outer, input.outer || {}),
           style: Object.assign({}, defaultSettings.style, input.style || {}),
           gridlines: Object.assign({}, defaultSettings.gridlines, input.gridlines || {}, { density: "balanced", sensitivity: 4 }),
           outlines: Object.assign({}, defaultSettings.outlines, input.outlines || {}),

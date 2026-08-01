@@ -1146,37 +1146,50 @@
     var circleGuidesCreated = 0;
     var gridlinesCreated = 0;
 
-    if (settings.modules.gridlines) {
-      var gridlines = generateGridlines(offsetGeometry(geometry, offset), settings);
-      var gridNodes = gridlines.map(function (line) { return createSvgLineNode(line.from, line.to, settings.style.gridlineColor || settings.style.guideColor, settings.style.strokeWidth, settings.style.opacity, "Gridline " + line.kind); });
-      gridlinesCreated = gridNodes.length;
-      var gridGroup = groupIfAny(gridNodes, MODULE_PREFIX + " Gridlines");
-      if (gridGroup) moduleGroups.push(gridGroup);
-    }
-    if (settings.modules.outlines) {
-      var outline = createOutlineNode(geometry, settings, offset);
-      if (outline) {
-        outlinesCreated = geometry.outlineSegments.length;
-        var outlineNodes = [outline];
-        var circleNodes = createCircleGuideNodes(geometry, settings, offset);
-        circleGuidesCreated = circleNodes.length;
-        var circleGroup = groupIfAny(circleNodes, MODULE_PREFIX + " Circles");
-        if (circleGroup) outlineNodes.push(circleGroup);
-        var outlineGroup = groupIfAny(outlineNodes, MODULE_PREFIX + " Outlines");
-        if (outlineGroup) moduleGroups.push(outlineGroup);
+    var tab = settings.activeTab || "grider";
+    if (tab === "boxer") {
+      var boxerNodes = createBoxerOverlayNodes(geometry, settings, offset);
+      gridlinesCreated = boxerNodes.length;
+      var boxerGroup = groupIfAny(boxerNodes, MODULE_PREFIX + " Boxer Grid");
+      if (boxerGroup) moduleGroups.push(boxerGroup);
+    } else if (tab === "outer") {
+      var outerNodes = createOuterOverlayNodes(geometry, settings, offset);
+      gridlinesCreated = outerNodes.length;
+      var outerGroup = groupIfAny(outerNodes, MODULE_PREFIX + " Outer SafeZone");
+      if (outerGroup) moduleGroups.push(outerGroup);
+    } else {
+      if (settings.modules.gridlines) {
+        var gridlines = generateGridlines(offsetGeometry(geometry, offset), settings);
+        var gridNodes = gridlines.map(function (line) { return createSvgLineNode(line.from, line.to, settings.style.gridlineColor || settings.style.guideColor, settings.style.strokeWidth, settings.style.opacity, "Gridline " + line.kind); });
+        gridlinesCreated = gridNodes.length;
+        var gridGroup = groupIfAny(gridNodes, MODULE_PREFIX + " Gridlines");
+        if (gridGroup) moduleGroups.push(gridGroup);
       }
-    }
-    if (settings.modules.handles) {
-      var handleNodes = createHandleNodes(geometry, settings, offset);
-      handlesCreated = handleNodes.length;
-      var handleGroup = groupIfAny(handleNodes, MODULE_PREFIX + " Handles");
-      if (handleGroup) moduleGroups.push(handleGroup);
-    }
-    if (settings.modules.anchors) {
-      var anchorNodes = createAnchorNodes(geometry, settings, offset);
-      anchorsCreated = anchorNodes.length;
-      var anchorGroup = groupIfAny(anchorNodes, MODULE_PREFIX + " Anchors");
-      if (anchorGroup) moduleGroups.push(anchorGroup);
+      if (settings.modules.outlines) {
+        var outline = createOutlineNode(geometry, settings, offset);
+        if (outline) {
+          outlinesCreated = geometry.outlineSegments.length;
+          var outlineNodes = [outline];
+          var circleNodes = createCircleGuideNodes(geometry, settings, offset);
+          circleGuidesCreated = circleNodes.length;
+          var circleGroup = groupIfAny(circleNodes, MODULE_PREFIX + " Circles");
+          if (circleGroup) outlineNodes.push(circleGroup);
+          var outlineGroup = groupIfAny(outlineNodes, MODULE_PREFIX + " Outlines");
+          if (outlineGroup) moduleGroups.push(outlineGroup);
+        }
+      }
+      if (settings.modules.handles) {
+        var handleNodes = createHandleNodes(geometry, settings, offset);
+        handlesCreated = handleNodes.length;
+        var handleGroup = groupIfAny(handleNodes, MODULE_PREFIX + " Handles");
+        if (handleGroup) moduleGroups.push(handleGroup);
+      }
+      if (settings.modules.anchors) {
+        var anchorNodes = createAnchorNodes(geometry, settings, offset);
+        anchorsCreated = anchorNodes.length;
+        var anchorGroup = groupIfAny(anchorNodes, MODULE_PREFIX + " Anchors");
+        if (anchorGroup) moduleGroups.push(anchorGroup);
+      }
     }
     if (moduleGroups.length === 0) throw new Error("No overlay nodes were created. Try enabling at least one module or using a simpler vector logo.");
     var parent = selectedNode.parent || figma.currentPage;
@@ -1496,5 +1509,76 @@
       }),
       keyPoints: geometry.keyPoints.map(mapPoint)
     });
+  }
+
+  function createBoxerOverlayNodes(geometry, settings, offset) {
+    var nodes = [];
+    var boxer = settings.boxer || {};
+    var bounds = geometry.bounds;
+    var baseDimension = Math.min(bounds.width, bounds.height);
+    var boxSize = Math.max(4, baseDimension * (boxer.boxSizePercent || 0.1));
+    var extend = Math.max(0, baseDimension * (boxer.extendPercent || 0));
+
+    var startX = bounds.minX + offset.x - extend;
+    var endX   = bounds.maxX + offset.x + extend;
+    var startY = bounds.minY + offset.y - extend;
+    var endY   = bounds.maxY + offset.y + extend;
+
+    for (var x = startX; x <= endX + 0.5; x += boxSize) {
+      nodes.push(createSvgLineNode({ x: x, y: startY }, { x: x, y: endY }, boxer.gridColor || "#FDAD78", boxer.strokeWidth || 1, boxer.opacity || 0.8, "Boxer Gridline V"));
+    }
+    for (var y = startY; y <= endY + 0.5; y += boxSize) {
+      nodes.push(createSvgLineNode({ x: startX, y: y }, { x: endX, y: y }, boxer.gridColor || "#FDAD78", boxer.strokeWidth || 1, boxer.opacity || 0.8, "Boxer Gridline H"));
+    }
+    return nodes;
+  }
+
+  function createOuterOverlayNodes(geometry, settings, offset) {
+    var nodes = [];
+    var outer = settings.outer || {};
+    var bounds = geometry.bounds;
+    var baseDimension = Math.min(bounds.width, bounds.height);
+    var margin = Math.max(2, baseDimension * (outer.marginPercent || 0.25));
+
+    var x = bounds.minX + offset.x - margin;
+    var y = bounds.minY + offset.y - margin;
+    var w = bounds.width + margin * 2;
+    var h = bounds.height + margin * 2;
+
+    if (outer.showOuterBorder !== false) {
+      var borderNode = figma.createRectangle();
+      borderNode.name = "Outer Safe Zone Boundary";
+      borderNode.resize(w, h);
+      borderNode.x = x;
+      borderNode.y = y;
+      borderNode.fills = [];
+      applyStroke(borderNode, outer.borderColor || "#FDAD78", Math.max(0.5, outer.strokeWidth || 1), outer.opacity || 0.9);
+      borderNode.strokeAlign = "OUTSIDE";
+      borderNode.dashPattern = [4, 4];
+      nodes.push(borderNode);
+    }
+
+    if (outer.showCornerBoxes !== false && margin > 1) {
+      var cornerPositions = [
+        { cx: x, cy: y, name: "Safe Zone Top-Left" },
+        { cx: x + w - margin, cy: y, name: "Safe Zone Top-Right" },
+        { cx: x, cy: y + h - margin, name: "Safe Zone Bottom-Left" },
+        { cx: x + w - margin, cy: y + h - margin, name: "Safe Zone Bottom-Right" }
+      ];
+
+      cornerPositions.forEach(function (corner) {
+        var cornerNode = figma.createRectangle();
+        cornerNode.name = corner.name;
+        cornerNode.resize(margin, margin);
+        cornerNode.x = corner.cx;
+        cornerNode.y = corner.cy;
+        cornerNode.fills = [solidPaint(outer.cornerColor || "#3d3d3d", 0.45)];
+        applyStroke(cornerNode, outer.borderColor || "#FDAD78", 0.8, 0.6);
+        cornerNode.strokeAlign = "INSIDE";
+        nodes.push(cornerNode);
+      });
+    }
+
+    return nodes;
   }
 })();
