@@ -1,10 +1,19 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
-import { cloneDefaultSettings } from '../shared/defaults';
+import {
+  BOXER_COUNT_MAX,
+  BOXER_COUNT_MIN,
+  BOXER_SIZE_PERCENT_MAX,
+  BOXER_SIZE_PERCENT_MIN,
+  cloneDefaultSettings
+} from '../shared/defaults';
 import type { GenerationSettings, ModuleSettings, PluginToUIMessage, SelectionValidation, UIToPluginMessage } from '../shared/types';
 
 type SettingsPatch = {
+  activeTab?: GenerationSettings['activeTab'];
   modules?: Partial<GenerationSettings['modules']>;
+  boxer?: Partial<GenerationSettings['boxer']>;
+  safer?: Partial<GenerationSettings['safer']>;
   style?: Partial<GenerationSettings['style']>;
   gridlines?: Partial<GenerationSettings['gridlines']>;
   outlines?: Partial<GenerationSettings['outlines']>;
@@ -60,10 +69,32 @@ export default function App() {
     post({ type: 'save-settings', payload: settings });
   }, [settings, settingsHydrated]);
 
-  const canGenerate       = selection.ok && !busy;
+  const activeTab         = settings.activeTab || 'grider';
+
+  const saferCandidates   = selection.saferCandidates || [];
+  const saferReference    = saferCandidates.find((candidate) => candidate.nodeId === settings.safer.referenceNodeId) || saferCandidates[0];
+  const saferReferenceDimension = saferReference
+    ? settings.safer.referenceAxis === 'width' ? saferReference.width : saferReference.height
+    : undefined;
+  const saferCalculatedMargin = settings.safer.spacingMode === 'element'
+    ? saferReferenceDimension ? saferReferenceDimension * settings.safer.referenceMultiplier : undefined
+    : selection.width && selection.height
+      ? Math.min(selection.width, selection.height) * settings.safer.marginPercent
+      : undefined;
   const activeModuleCount = useMemo(() => Object.values(settings.modules).filter(Boolean).length, [settings.modules]);
+  const hasActiveOutput   = activeTab === 'grider'
+    ? activeModuleCount > 0
+    : true;
+  const hasRequiredSaferReference = activeTab !== 'safer' || settings.safer.spacingMode === 'percentage' || Boolean(saferReference);
+  const canGenerate       = selection.ok && !busy && hasActiveOutput && hasRequiredSaferReference;
   const statusText        = busy ? busyLabel || 'WORKING' : selection.ok ? 'READY' : 'SELECT';
   const statusState       = busy ? 'busy' : selection.ok ? 'ready' : 'idle';
+  const boxerAxisLabel          = settings.boxer.axis === 'height' ? 'height' : 'width';
+  const boxerAxisLength         = settings.boxer.axis === 'height' ? selection.height : selection.width;
+  const boxerSizePercent        = Math.round(settings.boxer.boxSizePercent * 100);
+  const boxerCountCellSize      = boxerAxisLength && boxerAxisLength > 0 ? boxerAxisLength / settings.boxer.boxCount : undefined;
+  const boxerPercentageCellSize = boxerAxisLength && boxerAxisLength > 0 ? boxerAxisLength * settings.boxer.boxSizePercent : undefined;
+  const boxerApproximateCount   = Math.max(1, Math.round(100 / Math.max(1, boxerSizePercent)));
 
   const updateSettings = (next: SettingsPatch) => {
     setSettings((current) => ({
@@ -71,7 +102,7 @@ export default function App() {
       ...next,
       modules:   { ...current.modules,   ...next.modules },
       boxer:     { ...current.boxer,     ...next.boxer },
-      outer:     { ...current.outer,     ...next.outer },
+      safer:     { ...current.safer,     ...next.safer },
       style:     { ...current.style,     ...next.style },
       gridlines: { ...current.gridlines, ...next.gridlines },
       outlines:  { ...current.outlines,  ...next.outlines },
@@ -81,17 +112,18 @@ export default function App() {
 
   const generate = (all = false) => {
     setError(undefined);
-    const nextSettings = all
-      ? { ...settings, modules: { anchors: true, handles: true, outlines: true, gridlines: true } }
+    const resolvedSettings = activeTab === 'safer' && settings.safer.spacingMode === 'element' && saferReference
+      ? { ...settings, safer: { ...settings.safer, referenceNodeId: saferReference.nodeId } }
       : settings;
+    const nextSettings = all
+      ? { ...resolvedSettings, modules: { anchors: true, handles: true, outlines: true, gridlines: true } }
+      : resolvedSettings;
     if (all) setSettings(nextSettings);
     post(all
       ? { type: 'generate-all', payload: nextSettings }
       : { type: 'generate', payload: nextSettings }
     );
   };
-
-  const activeTab = settings.activeTab || 'grider';
 
   return (
     <main className="appShell">
@@ -121,8 +153,8 @@ export default function App() {
             href="https://www.linkedin.com/in/nurfarhad/"
             target="_blank"
             rel="noopener noreferrer"
-            title="LinkedIn Profile"
-            aria-label="LinkedIn Profile"
+            title="Nur Farhad on LinkedIn"
+            aria-label="Open Nur Farhad's LinkedIn profile"
           >
             <Icon name="linkedin" />
           </a>
@@ -145,10 +177,10 @@ export default function App() {
             Boxer
           </button>
           <button
-            className={`tabButton ${activeTab === 'outer' ? 'active' : ''}`}
-            onClick={() => updateSettings({ activeTab: 'outer' } as SettingsPatch)}
+            className={`tabButton ${activeTab === 'safer' ? 'active' : ''}`}
+            onClick={() => updateSettings({ activeTab: 'safer' } as SettingsPatch)}
           >
-            Outer
+            Safer
           </button>
         </div>
       </div>
@@ -243,24 +275,90 @@ export default function App() {
                 <h2>PIXEL BOX SIZE</h2>
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                <CustomSlider
-                  label="Box Size"
-                  min={0.02} max={0.5} step={0.01}
-                  value={settings.boxer.boxSizePercent}
-                  unit="%"
-                  onChange={(boxSizePercent) => updateSettings({ boxer: { boxSizePercent } })}
-                />
-                <div className="presetRow">
-                  {[0.02, 0.05, 0.10, 0.20, 0.50].map((preset) => (
-                    <button
-                      key={preset}
-                      className={`presetPill ${Math.abs(settings.boxer.boxSizePercent - preset) < 0.005 ? 'active' : ''}`}
-                      onClick={() => updateSettings({ boxer: { boxSizePercent: preset } })}
-                    >
-                      {Math.round(preset * 100)}%
-                    </button>
-                  ))}
+                <div className="optionSegmented" role="group" aria-label="Pixel box sizing method">
+                  <button
+                    className={`optionSegmentButton ${settings.boxer.sizeMode === 'count' ? 'active' : ''}`}
+                    aria-pressed={settings.boxer.sizeMode === 'count'}
+                    onClick={() => updateSettings({ boxer: { sizeMode: 'count' } })}
+                  >
+                    Box Count
+                  </button>
+                  <button
+                    className={`optionSegmentButton ${settings.boxer.sizeMode === 'percentage' ? 'active' : ''}`}
+                    aria-pressed={settings.boxer.sizeMode === 'percentage'}
+                    onClick={() => updateSettings({ boxer: { sizeMode: 'percentage' } })}
+                  >
+                    Size %
+                  </button>
                 </div>
+
+                <div className="axisChoice">
+                  <span className="settingLabel">MEASURE ACROSS</span>
+                  <div className="axisPicker" role="radiogroup" aria-label="Measure pixel boxes across">
+                    <button
+                      className={`axisOption ${settings.boxer.axis === 'width' ? 'active' : ''}`}
+                      role="radio"
+                      aria-checked={settings.boxer.axis === 'width'}
+                      onClick={() => updateSettings({ boxer: { axis: 'width' } })}
+                    >
+                      <AxisDirectionIcon axis="width" />
+                      <span className="axisOptionText">Width</span>
+                      <span className="axisRadio" aria-hidden="true" />
+                    </button>
+                    <button
+                      className={`axisOption ${settings.boxer.axis === 'height' ? 'active' : ''}`}
+                      role="radio"
+                      aria-checked={settings.boxer.axis === 'height'}
+                      onClick={() => updateSettings({ boxer: { axis: 'height' } })}
+                    >
+                      <AxisDirectionIcon axis="height" />
+                      <span className="axisOptionText">Height</span>
+                      <span className="axisRadio" aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+
+                {settings.boxer.sizeMode === 'percentage' ? (
+                  <>
+                    <BoxValueControl
+                      label="Box Size"
+                      min={BOXER_SIZE_PERCENT_MIN}
+                      max={BOXER_SIZE_PERCENT_MAX}
+                      value={boxerSizePercent}
+                      suffix="%"
+                      ariaLabel={`Box size as a percentage of ${boxerAxisLabel}`}
+                      ariaValueText={`${boxerSizePercent}% of ${boxerAxisLabel}`}
+                      onChange={(percentage) => updateSettings({ boxer: { boxSizePercent: percentage / 100 } })}
+                    />
+                    <p className="settingHelper">
+                      Range {BOXER_SIZE_PERCENT_MIN}&ndash;{BOXER_SIZE_PERCENT_MAX}% <span aria-hidden="true">&middot;</span>{' '}
+                      {boxerSizePercent}% of {boxerAxisLabel}
+                      {boxerPercentageCellSize && (
+                        <> <span aria-hidden="true">&middot;</span> {formatDimension(boxerPercentageCellSize)} px each</>
+                      )}
+                      {' '}<span aria-hidden="true">&middot;</span> <span aria-hidden="true">&asymp;</span>{boxerApproximateCount} boxes across
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <BoxValueControl
+                      label="Boxes Across"
+                      value={settings.boxer.boxCount}
+                      min={BOXER_COUNT_MIN}
+                      max={BOXER_COUNT_MAX}
+                      ariaLabel={`Number of boxes across ${boxerAxisLabel}`}
+                      ariaValueText={`${settings.boxer.boxCount} boxes across ${boxerAxisLabel}`}
+                      onChange={(boxCount) => updateSettings({ boxer: { boxCount } })}
+                    />
+                    <p className="settingHelper">
+                      Range {BOXER_COUNT_MIN}&ndash;{BOXER_COUNT_MAX} <span aria-hidden="true">&middot;</span>{' '}
+                      {settings.boxer.boxCount} across {boxerAxisLabel}
+                      {boxerCountCellSize && (
+                        <> <span aria-hidden="true">&middot;</span> {formatDimension(boxerCountCellSize)} px each</>
+                      )}
+                    </p>
+                  </>
+                )}
               </div>
             </section>
 
@@ -289,57 +387,138 @@ export default function App() {
         )}
 
         {/* ── OUTER TAB ────────────────────────── */}
-        {activeTab === 'outer' && (
+        {activeTab === 'safer' && (
           <>
             <section>
               <div className="sectionHeader">
-                <h2>SAFE ZONE MARGIN</h2>
+                <h2>CLEAR SPACE SOURCE</h2>
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                <CustomSlider
-                  label="Clearance Margin"
-                  min={0.05} max={1.0} step={0.05}
-                  value={settings.outer.marginPercent}
-                  unit="%"
-                  onChange={(marginPercent) => updateSettings({ outer: { marginPercent } })}
-                />
-                <div className="presetRow">
-                  {[0.10, 0.25, 0.50, 1.0].map((preset) => (
-                    <button
-                      key={preset}
-                      className={`presetPill ${Math.abs(settings.outer.marginPercent - preset) < 0.01 ? 'active' : ''}`}
-                      onClick={() => updateSettings({ outer: { marginPercent: preset } })}
-                    >
-                      {preset === 1 ? '100% (1X)' : `${Math.round(preset * 100)}%`}
-                    </button>
-                  ))}
+                <div className="optionSegmented" role="group" aria-label="Clear space sizing method">
+                  <button
+                    className={`optionSegmentButton ${settings.safer.spacingMode === 'element' ? 'active' : ''}`}
+                    aria-pressed={settings.safer.spacingMode === 'element'}
+                    onClick={() => updateSettings({ safer: { spacingMode: 'element' } })}
+                  >
+                    Logo Element
+                  </button>
+                  <button
+                    className={`optionSegmentButton ${settings.safer.spacingMode === 'percentage' ? 'active' : ''}`}
+                    aria-pressed={settings.safer.spacingMode === 'percentage'}
+                    onClick={() => updateSettings({ safer: { spacingMode: 'percentage' } })}
+                  >
+                    Percentage
+                  </button>
                 </div>
+
+                {settings.safer.spacingMode === 'element' ? (
+                  <>
+                    <label className={`referencePicker ${saferReference ? '' : 'disabled'}`}>
+                      <span className="referencePickerIcon"><Icon name="target" /></span>
+                      <span className="referencePickerBody">
+                        <span className="referencePickerLabel">SPACING ELEMENT</span>
+                        <select
+                          value={saferReference?.nodeId || ''}
+                          disabled={!saferReference}
+                          aria-label="Logo element used as the clear space reference"
+                          onChange={(event) => updateSettings({ safer: { referenceNodeId: event.currentTarget.value } })}
+                        >
+                          {saferCandidates.map((candidate) => (
+                            <option key={candidate.nodeId} value={candidate.nodeId}>{candidate.name}</option>
+                          ))}
+                        </select>
+                        <span className="referencePickerMeta">
+                          {saferReference ? (
+                            <>
+                              {formatDimension(saferReference.width)} <span aria-hidden="true">&times;</span>{' '}
+                              {formatDimension(saferReference.height)} px <span aria-hidden="true">&middot;</span>{' '}
+                              {saferReference.nodeType.toLowerCase()}
+                            </>
+                          ) : 'Select a grouped or layered vector logo'}
+                        </span>
+                      </span>
+                    </label>
+
+                    <div className="axisChoice">
+                      <span className="settingLabel">MEASURE X FROM</span>
+                      <div className="axisPicker" role="radiogroup" aria-label="Reference element measurement">
+                        <button
+                          className={`axisOption ${settings.safer.referenceAxis === 'width' ? 'active' : ''}`}
+                          role="radio"
+                          aria-checked={settings.safer.referenceAxis === 'width'}
+                          onClick={() => updateSettings({ safer: { referenceAxis: 'width' } })}
+                        >
+                          <AxisDirectionIcon axis="width" />
+                          <span className="axisOptionText">Width</span>
+                          <span className="axisRadio" aria-hidden="true" />
+                        </button>
+                        <button
+                          className={`axisOption ${settings.safer.referenceAxis === 'height' ? 'active' : ''}`}
+                          role="radio"
+                          aria-checked={settings.safer.referenceAxis === 'height'}
+                          onClick={() => updateSettings({ safer: { referenceAxis: 'height' } })}
+                        >
+                          <AxisDirectionIcon axis="height" />
+                          <span className="axisOptionText">Height</span>
+                          <span className="axisRadio" aria-hidden="true" />
+                        </button>
+                      </div>
+                    </div>
+
+                    <BoxValueControl
+                      label="Clearance"
+                      value={settings.safer.referenceMultiplier}
+                      min={0.5}
+                      max={4}
+                      step={0.5}
+                      suffix={<>&times;</>}
+                      ariaLabel="Clear space multiplier"
+                      ariaValueText={`${settings.safer.referenceMultiplier} times the reference ${settings.safer.referenceAxis}`}
+                      onChange={(referenceMultiplier) => updateSettings({ safer: { referenceMultiplier } })}
+                    />
+                    <p className="settingHelper">
+                      {saferReference ? (
+                        <>{settings.safer.referenceMultiplier}<span aria-hidden="true">&times;</span> the {settings.safer.referenceAxis} of {saferReference.name}</>
+                      ) : 'Choose a logo element to define X'}
+                      {saferCalculatedMargin && (
+                        <> <span aria-hidden="true">&middot;</span> {formatDimension(saferCalculatedMargin)} px clear space</>
+                      )}
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <BoxValueControl
+                      label="Clearance"
+                      value={Math.round(settings.safer.marginPercent * 100)}
+                      min={5}
+                      max={100}
+                      suffix="%"
+                      ariaLabel="Clear space as a percentage of the shorter logo side"
+                      ariaValueText={`${Math.round(settings.safer.marginPercent * 100)}% of the shorter logo side`}
+                      onChange={(percentage) => updateSettings({ safer: { marginPercent: percentage / 100 } })}
+                    />
+                    <p className="settingHelper">
+                      Percentage of the logo's shorter side
+                      {saferCalculatedMargin && (
+                        <> <span aria-hidden="true">&middot;</span> {formatDimension(saferCalculatedMargin)} px clear space</>
+                      )}
+                    </p>
+                  </>
+                )}
               </div>
             </section>
 
             <section>
               <div className="sectionHeader">
-                <h2>CLEARANCE GUIDES</h2>
+                <h2>GUIDE STYLE</h2>
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                <div className="togglesRow">
-                  <ToggleItem
-                    label="Corner Clearance Boxes"
-                    checked={settings.outer.showCornerBoxes}
-                    onChange={(showCornerBoxes) => updateSettings({ outer: { showCornerBoxes } })}
-                  />
-                  <ToggleItem
-                    label="Outer Border"
-                    checked={settings.outer.showOuterBorder}
-                    onChange={(showOuterBorder) => updateSettings({ outer: { showOuterBorder } })}
-                  />
-                </div>
                 <CustomSlider
                   label="Stroke Size"
                   min={0.5} max={4} step={0.5}
-                  value={settings.outer.strokeWidth}
+                  value={settings.safer.strokeWidth}
                   unit="px"
-                  onChange={(strokeWidth) => updateSettings({ outer: { strokeWidth } })}
+                  onChange={(strokeWidth) => updateSettings({ safer: { strokeWidth } })}
                 />
               </div>
             </section>
@@ -362,7 +541,7 @@ export default function App() {
         <button
           className="actionBtn btnGenerate"
           onClick={() => generate(false)}
-          disabled={!canGenerate || activeModuleCount === 0}
+          disabled={!canGenerate}
         >
           {busy ? 'Working…' : 'Generate'}
         </button>
@@ -416,6 +595,154 @@ function CustomSlider({
   );
 }
 
+function BoxValueControl({
+  label, value, min, max, step = 1, suffix, ariaLabel, ariaValueText, onChange,
+}: {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  step?: number;
+  suffix?: ReactNode;
+  ariaLabel: string;
+  ariaValueText: string;
+  onChange: (value: number) => void;
+}) {
+  const [draft, setDraft] = useState(String(value));
+  const [editing, setEditing] = useState(false);
+  const pct = Math.max(0, Math.min(100, ((value - min) / (max - min)) * 100));
+
+  useEffect(() => {
+    if (!editing) setDraft(String(value));
+  }, [editing, value]);
+
+  const commit = () => {
+    const parsed = Number.parseFloat(draft);
+    const next = Number.isFinite(parsed)
+      ? roundToStep(Math.min(max, Math.max(min, parsed)), step)
+      : value;
+    setDraft(String(next));
+    setEditing(false);
+    onChange(next);
+  };
+
+  const stepBy = (amount: number) => {
+    const parsedDraft = Number.parseFloat(draft);
+    const startingValue = editing && Number.isFinite(parsedDraft)
+      ? Math.min(max, Math.max(min, parsedDraft))
+      : value;
+    const next = roundToStep(Math.min(max, Math.max(min, startingValue + amount * step)), step);
+    setDraft(String(next));
+    setEditing(false);
+    onChange(next);
+  };
+
+  return (
+    <div className="sliderRowContainer">
+      <div className="customSliderTrack">
+        <div className="sliderFill" style={{ width: `${pct}%`, borderRadius: pct >= 99 ? 'var(--r-card)' : 'var(--r-card) 0 0 var(--r-card)' }} />
+        <span className="sliderLabelOver">{label}</span>
+        <input
+          className="nativeRangeInput"
+          type="range"
+          min={min}
+          max={max}
+          step={step}
+          value={value}
+          aria-label={ariaLabel}
+          aria-valuetext={ariaValueText}
+          onChange={(event) => onChange(Number(event.currentTarget.value))}
+        />
+      </div>
+      <div className="valueStepper">
+        <button
+          type="button"
+          aria-label={`Decrease ${label.toLowerCase()}`}
+          disabled={value <= min}
+          onClick={() => stepBy(-1)}
+        >
+          <StepperIcon kind="minus" />
+        </button>
+        <div className="valueStepperValue">
+          <input
+            type="text"
+            inputMode={step < 1 ? 'decimal' : 'numeric'}
+            pattern={step < 1 ? '[0-9]*[.]?[0-9]*' : '[0-9]*'}
+            value={draft}
+            style={{ width: `${Math.max(1, draft.length)}ch` }}
+            aria-label={`Exact ${ariaLabel.toLowerCase()}`}
+            onFocus={(event) => {
+              setEditing(true);
+              event.currentTarget.select();
+            }}
+            onChange={(event) => setDraft(sanitizeNumberDraft(event.currentTarget.value, step < 1))}
+            onBlur={commit}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') event.currentTarget.blur();
+              if (event.key === 'ArrowUp') {
+                event.preventDefault();
+                stepBy(1);
+              }
+              if (event.key === 'ArrowDown') {
+                event.preventDefault();
+                stepBy(-1);
+              }
+            }}
+          />
+          {suffix && <span aria-hidden="true">{suffix}</span>}
+        </div>
+        <button
+          type="button"
+          aria-label={`Increase ${label.toLowerCase()}`}
+          disabled={value >= max}
+          onClick={() => stepBy(1)}
+        >
+          <StepperIcon kind="plus" />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function StepperIcon({ kind }: { kind: 'minus' | 'plus' }) {
+  return (
+    <svg className="stepperIcon" viewBox="0 0 16 16" aria-hidden="true">
+      <path d="M3 8h10" />
+      {kind === 'plus' && <path d="M8 3v10" />}
+    </svg>
+  );
+}
+
+function formatDimension(value: number): string {
+  return `${Math.round(value * 10) / 10}`;
+}
+
+function sanitizeNumberDraft(value: string, allowDecimal: boolean): string {
+  const cleaned = value.replace(allowDecimal ? /[^\d.]/g : /\D/g, '');
+  if (!allowDecimal) return cleaned.slice(0, 3);
+  const [whole, ...fractionParts] = cleaned.split('.');
+  const fraction = fractionParts.join('').slice(0, 1);
+  return `${whole.slice(0, 2)}${fractionParts.length > 0 ? `.${fraction}` : ''}`;
+}
+
+function roundToStep(value: number, step: number): number {
+  const decimals = `${step}`.split('.')[1]?.length || 0;
+  const precision = 10 ** decimals;
+  return Math.round((Math.round(value / step) * step) * precision) / precision;
+}
+
+function AxisDirectionIcon({ axis }: { axis: 'width' | 'height' }) {
+  return (
+    <svg className="axisDirectionIcon" viewBox="0 0 24 24" aria-hidden="true">
+      {axis === 'width' ? (
+        <path d="M4 12h16M7 9l-3 3 3 3M17 9l3 3-3 3" />
+      ) : (
+        <path d="M12 4v16M9 7l3-3 3 3M9 17l3 3 3-3" />
+      )}
+    </svg>
+  );
+}
+
 function ToggleItem({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) {
   return (
     <label className="toggleItem">
@@ -434,11 +761,11 @@ function Icon({ name }: { name: IconName }) {
       <path d="M12 4v16M8 8h8M6 14c.8 4 3 6 6 6s5.2-2 6-6M9 4a3 3 0 0 1 6 0" />
     ),
     linkedin: (
-      <>
-        <path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z" />
-        <rect x="2" y="9" width="4" height="12" />
-        <circle cx="4" cy="4" r="2" />
-      </>
+      <path
+        fill="currentColor"
+        stroke="none"
+        d="M5.37 3.5A1.87 1.87 0 1 1 5.36 7.24 1.87 1.87 0 0 1 5.37 3.5ZM3.75 8.65h3.23V20H3.75V8.65Zm5.25 0h3.1v1.55h.04c.43-.82 1.49-1.68 3.06-1.68 3.27 0 3.88 2.15 3.88 4.95V20h-3.23v-5.79c0-1.38-.03-3.16-1.93-3.16-1.93 0-2.23 1.51-2.23 3.06V20H9V8.65Z"
+      />
     ),
     grid: (
       <>

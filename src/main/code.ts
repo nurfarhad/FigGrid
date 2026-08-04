@@ -1,12 +1,12 @@
 import { parseSvg } from '../geometry/parseSvg';
-import { LEGACY_PLUGIN_NAME, OVERLAY_PREFIX, PLUGIN_NAME } from '../shared/branding';
+import { LEGACY_PLUGIN_NAME, LOGOGRID_OVERLAY_PREFIX, OVERLAY_PREFIX, PLUGIN_NAME } from '../shared/branding';
 import { LEGACY_SETTINGS_STORAGE_KEY, mergeSettings, SETTINGS_STORAGE_KEY } from '../shared/defaults';
 import type { GenerationSettings, PluginToUIMessage, UIToPluginMessage } from '../shared/types';
 import { exportSelectionToSvg } from './figmaExport';
-import { createOverlay, clearFigGridOverlays } from './figmaOverlay';
-import { getNodeBounds, getSelectedNode, validateSelection } from './figmaSelection';
+import { createOverlay, clearFigGridOverlays, type SaferReferenceArtwork } from './figmaOverlay';
+import { getNodeBounds, getSaferReferenceCandidates, getSaferReferenceNode, getSelectedNode, validateSelection } from './figmaSelection';
 
-figma.showUI(__html__, { width: 360, height: 560, themeColors: true });
+figma.showUI(__html__, { width: 380, height: 560, themeColors: true });
 
 void boot();
 
@@ -21,24 +21,17 @@ figma.ui.onmessage = async (message: UIToPluginMessage) => {
       return;
     }
 
-    if (message.type === 'resize-ui') {
-      figma.ui.resize(message.payload.width, message.payload.height);
-      return;
-    }
-
     if (message.type === 'save-settings') {
       await figma.clientStorage.setAsync(SETTINGS_STORAGE_KEY, message.payload);
       return;
     }
 
-    if (message.type === 'close-plugin') {
-      figma.closePlugin();
-      return;
-    }
-
     if (message.type === 'clear-overlay') {
       const selectedNode = getSelectedNode();
-      const selectedOverlay = selectedNode?.name.startsWith(OVERLAY_PREFIX) || selectedNode?.name.startsWith(`${LEGACY_PLUGIN_NAME} /`);
+      const selectedOverlay =
+        selectedNode?.name.startsWith(OVERLAY_PREFIX) ||
+        selectedNode?.name.startsWith(`${LEGACY_PLUGIN_NAME} /`) ||
+        selectedNode?.name.startsWith(LOGOGRID_OVERLAY_PREFIX);
       const removed = clearFigGridOverlays(selectedOverlay ? undefined : selectedNode?.id);
       figma.notify(removed > 0 ? `Cleared ${removed} ${PLUGIN_NAME} overlay${removed === 1 ? '' : 's'}.` : `No ${PLUGIN_NAME} overlays found.`);
       postSelectionStatus();
@@ -109,12 +102,38 @@ async function generate(settings: GenerationSettings): Promise<void> {
     throw new Error(`${PLUGIN_NAME} could not find supported vector paths in this SVG. Try flattening or simplifying the selection.`);
   }
 
+  let effectiveSettings = settings;
+  let saferReference: SaferReferenceArtwork | undefined;
+  if (settings.activeTab === 'safer' && settings.safer.spacingMode === 'element') {
+    const candidates = validation.saferCandidates || getSaferReferenceCandidates(selectedNode);
+    const selectedCandidate = candidates.find((candidate) => candidate.nodeId === settings.safer.referenceNodeId) || candidates[0];
+    const referenceNode = selectedCandidate ? getSaferReferenceNode(selectedNode, selectedCandidate.nodeId) : undefined;
+    const referenceBounds = referenceNode ? getNodeBounds(referenceNode) : undefined;
+    if (!referenceNode || !referenceBounds || referenceBounds.width <= 0 || referenceBounds.height <= 0) {
+      throw new Error('Safer could not find a usable spacing element inside this logo. Choose another element or use Percentage mode.');
+    }
+
+    post({ type: 'busy', payload: { busy: true, label: 'Preparing spacing element' } });
+    const referenceSvg = await exportSelectionToSvg(referenceNode);
+    saferReference = {
+      svgText: referenceSvg,
+      width: referenceBounds.width,
+      height: referenceBounds.height,
+      name: selectedCandidate.name
+    };
+    effectiveSettings = {
+      ...settings,
+      safer: { ...settings.safer, referenceNodeId: selectedCandidate.nodeId }
+    };
+  }
+
   post({ type: 'busy', payload: { busy: true, label: 'Creating overlays' } });
   const result = createOverlay({
     selectedNode,
     selectedNodeName: validation.nodeName || selectedNode.name,
     geometry,
-    settings
+    settings: effectiveSettings,
+    saferReference
   });
 
   post({ type: 'generation-complete', payload: result });

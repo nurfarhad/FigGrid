@@ -1,21 +1,8 @@
-![FigGrid Banner](docs/cover.png)
+![FigGrid V3.0 Banner](docs/cover.png)
 
-# FigGrid — Figma Plugin
+# FigGrid V3.0 — Figma Plugin
 
-**FigGrid** is a Figma plugin that generates editable construction overlays from any selected vector logo or artwork. It reveals anchor points, Bezier handles, outlines, and custom gridlines — all as live, editable Figma layers right inside your frame.
-
-> 🔄 The plugin is currently under Figma Community review. Until it is publicly available, you can run it directly in Figma using the steps below.
-
----
-
-## ⚠️ IMPORTANT — Read Before You Start
-
-> **You must download the ENTIRE folder, not just `manifest.json`.**
->
-> `manifest.json` is just a pointer — it references `dist/code.js` and `dist/ui.html` which must exist **in the same folder** next to it. If you copy only `manifest.json` to another location the plugin will fail to load with an `ENOENT` / "Unable to load code" error.
->
-> ✅ Correct: Download the whole repo → keep all files together → import `manifest.json` from inside that folder  
-> ❌ Wrong: Copy only `manifest.json` to your Desktop or Downloads  
+**FigGrid V3.0** is a Figma plugin that generates editable construction overlays from any selected vector logo or artwork. It reveals anchor points, Bezier handles, outlines, and custom gridlines — all as live, editable Figma layers right inside your frame.
 
 ---
 
@@ -25,15 +12,32 @@
 - **Handles** — Bezier control arm lines and endpoint circles
 - **Outlines** — Full vector outline of the artwork
 - **Gridlines** — Smart construction lines connecting key points at any angle (not just 0°/90°)
+- **Boxer** — Square pixel grids sized by logo percentage or an exact box count across the selected width or height
+- **Safer** — Clear-space diagrams measured from a logo element, symbol, or percentage fallback
 - Generated layers are placed **inside the same Frame** as the original artwork
 - Clean, premium dark UI built for Figma's plugin panel
 - 100% offline — no internet connection required
 
 ---
 
+## 📸 Module Previews
+
+| **Grider** | **Boxer** | **Safer** |
+|:---:|:---:|:---:|
+| ![Grider Module](docs/grider.png) | ![Boxer Module](docs/boxer.png) | ![Safer Module](docs/safer.png) |
+
+---
+
 ## 🚀 How to Run the Plugin (No Build Needed)
 
 The plugin is **pre-built** — `dist/code.js` and `dist/ui.html` are already included. You only need to download the folder and point Figma at `manifest.json`.
+
+> **You must download the ENTIRE folder, not just `manifest.json`.**
+>
+> `manifest.json` is just a pointer — it references `dist/code.js` and `dist/ui.html` which must exist **in the same folder** next to it. If you copy only `manifest.json` to another location the plugin will fail to load with an `ENOENT` / "Unable to load code" error.
+>
+> ✅ Correct: Download the whole repo → keep all files together → import `manifest.json` from inside that folder
+> ❌ Wrong: Copy only `manifest.json` to your Desktop or Downloads
 
 ### Step-by-Step
 
@@ -71,7 +75,7 @@ Navigate to the `FigGrid` folder you extracted and select `manifest.json`.
 **Step 4 — Use the plugin**
 
 Open any Figma file, select a vector shape, then run:  
-**Main Menu → Plugins → Development → FigGrid**
+**Main Menu → Plugins → Development → FigGrid V3.0**
 
 ---
 
@@ -91,7 +95,7 @@ npm run typecheck
 npm run test
 ```
 
-After building, reload the plugin in Figma via **Plugins → Development → FigGrid → Reload plugin**.
+After building, reload the plugin in Figma via **Plugins → Development → FigGrid V3.0 → Reload plugin**.
 
 ---
 
@@ -99,11 +103,15 @@ After building, reload the plugin in Figma via **Plugins → Development → Fig
 
 1. Open a Figma file with a vector logo or artwork
 2. Select **one** vector, group, frame, or component
-3. Open **FigGrid** from Plugins → Development
+3. Open **FigGrid V3.0** from Plugins → Development
 4. Toggle the modules you want: **Anchors**, **Handles**, **Outlines**, **Gridlines**
 5. Adjust **Stroke Size**, **Anchor Points size**, and **Extend %** for gridlines
 6. Click **Generate** (active modules only) or **Generate All** (all four modules)
 7. Use **Clear** to remove previously generated overlays
+
+In **Boxer**, the default **Box Count** mode generates an exact number of square cells across the logo's width or height. Switch to **Size %** to size cells as an exact percentage of that axis. Both modes share the Width/Height dimension picker and accept slider, stepper, and typed input.
+
+In **Safer**, choose a nested logo element such as a symbol, icon, or outlined letter to define **X**. Its width or height can be multiplied from 0.5× to 4× to create the clear space. The generated diagram includes the protected logo bounds, outer boundary, margin areas, and repeated reference marks. Percentage remains available as a fallback for single-path artwork.
 
 ---
 
@@ -121,7 +129,8 @@ FigGrid/
 │   ├── geometry/          ← Pure TS: SVG parsing, path geometry, gridlines
 │   └── shared/            ← Types, defaults, branding
 ├── tests/
-│   └── geometry/          ← Vitest unit tests
+│   ├── geometry/          ← Vitest unit tests for geometry engine
+│   └── shared/            ← Vitest unit tests for settings and defaults
 └── docs/                  ← Release notes, test plan
 ```
 
@@ -133,6 +142,7 @@ FigGrid/
 - **Live text** must be converted to outlines before generating
 - **Raster images** are not supported
 - Very complex vectors may produce noisy gridlines — reduce **Extend %** or disable Diagonals
+- SVG `arc` (`A`) path commands are approximated as straight segments
 
 ---
 

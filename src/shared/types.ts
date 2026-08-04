@@ -12,6 +12,7 @@ export type SelectionValidation = {
   pathCount?: number;
   anchorCount?: number;
   estimatedComplexity?: ComplexityLevel;
+  saferCandidates?: SaferReferenceCandidate[];
   warnings: string[];
   errors: string[];
 };
@@ -23,31 +24,53 @@ export type ModuleSettings = {
   gridlines: boolean;
 };
 
-export type ActiveTab = 'grider' | 'boxer' | 'outer';
+export type ActiveTab = 'grider' | 'boxer' | 'safer';
+export type BoxerSizeMode = 'percentage' | 'count';
+export type BoxerAxis = 'width' | 'height';
+export type SaferSpacingMode = 'element' | 'percentage';
+export type SaferReferenceAxis = 'width' | 'height';
+
+export type SaferReferenceCandidate = {
+  nodeId: string;
+  name: string;
+  nodeType: string;
+  width: number;
+  height: number;
+  depth: number;
+  isSelection: boolean;
+};
 
 export type BoxerSettings = {
+  sizeMode: BoxerSizeMode;
   boxSizePercent: number; // e.g. 0.05 for 5%, 0.10 for 10%
+  boxCount: number;       // number of square boxes across axis
+  axis: BoxerAxis;        // shared Width/Height choice for both sizing modes
   extendPercent: number;  // extend outer grid
   opacity: number;
   strokeWidth: number;
   gridColor: string;
 };
 
-export type OuterSettings = {
-  marginPercent: number; // e.g. 0.25 for 25% padding safe zone
-  showCornerBoxes: boolean;
-  showOuterBorder: boolean;
+export type SaferSettings = {
+  spacingMode: SaferSpacingMode;
+  referenceNodeId?: string;
+  referenceAxis: SaferReferenceAxis;
+  referenceMultiplier: number;
+  marginPercent: number; // percentage fallback, e.g. 0.25 for 25%
+  showReferenceMarks: boolean;
+  showGuideGrid: boolean;
+  showMarginAreas: boolean;
   opacity: number;
+  referenceOpacity: number;
   strokeWidth: number;
-  borderColor: string;
-  cornerColor: string;
+  guideColor: string;
 };
 
 export type GenerationSettings = {
   activeTab: ActiveTab;
   modules: ModuleSettings;
   boxer: BoxerSettings;
-  outer: OuterSettings;
+  safer: SaferSettings;
   style: {
     guideColor: string;
     anchorColor: string;
@@ -114,6 +137,4 @@ export type UIToPluginMessage =
   | { type: 'generate'; payload: GenerationSettings }
   | { type: 'generate-all'; payload: GenerationSettings }
   | { type: 'clear-overlay' }
-  | { type: 'close-plugin' }
-  | { type: 'save-settings'; payload: GenerationSettings }
-  | { type: 'resize-ui'; payload: { width: number; height: number } };
+  | { type: 'save-settings'; payload: GenerationSettings };

@@ -1,5 +1,26 @@
 # FigGrid Release Notes
 
+## Unreleased
+
+- Restored the stable 380 x 560 plugin shell with a scrollable content area and a persistent, unclipped action footer.
+- Removed tab-dependent window auto-resizing that caused clipped controls and excessive empty space.
+- Replaced Boxer and Safer stepper text glyphs with crisp SVG icons and repaired malformed helper separators.
+- Restored the creator LinkedIn icon and profile link beside the Refresh control.
+- Renamed Outer to Safer and migrated existing Outer preferences automatically.
+- Added logo-element clear-space sizing using a nested symbol, icon, group, or outlined letter as X.
+- Added Width/Height measurement, 0.5×–4× clearance multipliers, and a percentage fallback.
+- Rebuilt Safer output as a complete 3×3 clear-space diagram with subtle margin areas, dashed guide boundaries, and repeated reference artwork.
+- Made all Safer diagram layers permanent and removed their redundant toggles.
+- Added the selected percentage as a label in every corner cell when Percentage mode is used.
+- Added Boxer sizing modes for percentage-based cells and exact box counts.
+- Made Box Count the first and default Boxer sizing mode.
+- Added a shared Width/Height axis choice for both Boxer sizing modes.
+- Replaced the tab-like axis control with distinct horizontal/vertical dimension cards.
+- Upgraded Size % and Box Count with matching sliders, typed input, and increment/decrement controls.
+- Removed Boxer preset rows to keep the panel focused and uncluttered.
+- Added live calculated cell-size/count feedback and safe limits for high-density grids.
+- Added backward-compatible Boxer axis migration and geometry regression tests.
+
 ## 0.1.0 MVP
 
 - Added Vite + React + TypeScript Figma plugin scaffold.

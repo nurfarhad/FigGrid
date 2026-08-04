@@ -1,22 +1,34 @@
 import type { GenerationSettings, GenerationResult } from '../shared/types';
 import type { Gridline, LogoGeometry, OutlineSegment, Point } from '../geometry/types';
+import { createBoxerGridLayout } from '../geometry/boxerGrid';
+import { createSaferLayout, formatSaferPercentageLabel, type SaferCell } from '../geometry/saferLayout';
 import { generateGridlines } from '../geometry/gridlines';
 import { solidPaint, applyStroke } from './figmaStyles';
 import {
   LEGACY_OVERLAY_PREFIX,
   LEGACY_PLUGIN_NAMESPACE,
+  LOGOGRID_OVERLAY_PREFIX,
   MODULE_PREFIX,
   OVERLAY_PREFIX,
   PLUGIN_NAMESPACE
 } from '../shared/branding';
 
 const ORIGINAL_ARTWORK_COLOR = '#bfbfbf';
+const MAX_BOXER_GRID_LINES = 600;
 
 type OverlayContext = {
   selectedNode: SceneNode;
   selectedNodeName: string;
   geometry: LogoGeometry;
   settings: GenerationSettings;
+  saferReference?: SaferReferenceArtwork;
+};
+
+export type SaferReferenceArtwork = {
+  svgText: string;
+  width: number;
+  height: number;
+  name: string;
 };
 
 type CircleGuide = {
@@ -34,7 +46,10 @@ type EditablePaintNode = SceneNode & {
 
 export function clearFigGridOverlays(originalNodeId?: string): number {
   const overlays = figma.currentPage.findAll((node) => {
-    const isNamedOverlay = node.name.startsWith(OVERLAY_PREFIX) || node.name.startsWith(LEGACY_OVERLAY_PREFIX);
+    const isNamedOverlay =
+      node.name.startsWith(OVERLAY_PREFIX) ||
+      node.name.startsWith(LEGACY_OVERLAY_PREFIX) ||
+      node.name.startsWith(LOGOGRID_OVERLAY_PREFIX);
     const sharedOriginal = node.getSharedPluginData(PLUGIN_NAMESPACE, 'originalNodeId');
     const legacySharedOriginal = node.getSharedPluginData(LEGACY_PLUGIN_NAMESPACE, 'originalNodeId');
     if (originalNodeId) {
@@ -48,7 +63,7 @@ export function clearFigGridOverlays(originalNodeId?: string): number {
 }
 
 export function createOverlay(context: OverlayContext): GenerationResult {
-  const { selectedNode, selectedNodeName, geometry, settings } = context;
+  const { selectedNode, selectedNodeName, geometry, settings, saferReference } = context;
   if (settings.output.clearPrevious) clearFigGridOverlays(selectedNode.id);
 
   const offset = placementOffset(geometry, settings);
@@ -67,10 +82,10 @@ export function createOverlay(context: OverlayContext): GenerationResult {
     gridlinesCreated = nodes.length;
     const group = groupIfAny(nodes, `${MODULE_PREFIX} Boxer Grid`);
     if (group) moduleGroups.push(group);
-  } else if (tab === 'outer') {
-    const nodes = createOuterOverlayNodes(geometry, settings, offset);
+  } else if (tab === 'safer') {
+    const nodes = createSaferOverlayNodes(geometry, settings, offset, saferReference);
     gridlinesCreated = nodes.length;
-    const group = groupIfAny(nodes, `${MODULE_PREFIX} Outer SafeZone`);
+    const group = groupIfAny(nodes, `${MODULE_PREFIX} Safer Clear Space`);
     if (group) moduleGroups.push(group);
   } else {
     // Grider Mode (default)
@@ -406,7 +421,15 @@ function round(value: number): number {
   return Math.round(value * 1000) / 1000;
 }
 
-function createSvgLineNode(from: Point, to: Point, color: string, width: number, opacity: number, name: string): SceneNode {
+function createSvgLineNode(
+  from: Point,
+  to: Point,
+  color: string,
+  width: number,
+  opacity: number,
+  name: string,
+  dashPattern?: number[]
+): SceneNode {
   const padding = Math.max(4, width * 2);
   const minX = Math.min(from.x, to.x) - padding;
   const minY = Math.min(from.y, to.y) - padding;
@@ -415,7 +438,8 @@ function createSvgLineNode(from: Point, to: Point, color: string, width: number,
   const start = { x: from.x - minX, y: from.y - minY };
   const end = { x: to.x - minX, y: to.y - minY };
   const d = `M ${round(start.x)} ${round(start.y)} L ${round(end.x)} ${round(end.y)}`;
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${round(svgWidth)}" height="${round(svgHeight)}" viewBox="0 0 ${round(svgWidth)} ${round(svgHeight)}"><path d="${d}" fill="none" stroke="${color}" stroke-width="${round(width)}" stroke-linecap="butt" opacity="${round(opacity)}"/></svg>`;
+  const dash = dashPattern?.length ? ` stroke-dasharray="${dashPattern.map(round).join(' ')}"` : '';
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${round(svgWidth)}" height="${round(svgHeight)}" viewBox="0 0 ${round(svgWidth)} ${round(svgHeight)}"><path d="${d}" fill="none" stroke="${color}" stroke-width="${round(width)}" stroke-linecap="butt" opacity="${round(opacity)}"${dash}/></svg>`;
   return createUnframedSvgNode(svg, minX, minY, name);
 }
 
@@ -482,25 +506,17 @@ function offsetGeometry(geometry: LogoGeometry, offset: Point): LogoGeometry {
 function createBoxerOverlayNodes(geometry: LogoGeometry, settings: GenerationSettings, offset: Point): SceneNode[] {
   const nodes: SceneNode[] = [];
   const boxer = settings.boxer;
-  const bounds = geometry.bounds;
-
-  const baseDimension = Math.min(bounds.width, bounds.height);
-  const boxSize = Math.max(4, baseDimension * (boxer.boxSizePercent || 0.1));
-  const extend = Math.max(0, baseDimension * (boxer.extendPercent || 0));
-
-  const startX = bounds.minX + offset.x - extend;
-  const endX   = bounds.maxX + offset.x + extend;
-  const startY = bounds.minY + offset.y - extend;
-  const endY   = bounds.maxY + offset.y + extend;
-
-  const width  = endX - startX;
-  const height = endY - startY;
+  const layout = createBoxerGridLayout(geometry.bounds, boxer, offset);
+  const lineCount = layout.verticalPositions.length + layout.horizontalPositions.length;
+  if (lineCount > MAX_BOXER_GRID_LINES) {
+    throw new Error(`This Boxer setup would create ${lineCount} grid lines. Choose the longer Width/Height axis or use fewer boxes.`);
+  }
 
   // Vertical lines
-  for (let x = startX; x <= endX + 0.5; x += boxSize) {
+  for (const x of layout.verticalPositions) {
     nodes.push(createSvgLineNode(
-      { x, y: startY },
-      { x, y: endY },
+      { x, y: layout.startY },
+      { x, y: layout.endY },
       boxer.gridColor || '#FDAD78',
       boxer.strokeWidth || 1,
       boxer.opacity || 0.8,
@@ -509,10 +525,10 @@ function createBoxerOverlayNodes(geometry: LogoGeometry, settings: GenerationSet
   }
 
   // Horizontal lines
-  for (let y = startY; y <= endY + 0.5; y += boxSize) {
+  for (const y of layout.horizontalPositions) {
     nodes.push(createSvgLineNode(
-      { x: startX, y },
-      { x: endX, y },
+      { x: layout.startX, y },
+      { x: layout.endX, y },
       boxer.gridColor || '#FDAD78',
       boxer.strokeWidth || 1,
       boxer.opacity || 0.8,
@@ -523,54 +539,97 @@ function createBoxerOverlayNodes(geometry: LogoGeometry, settings: GenerationSet
   return nodes;
 }
 
-function createOuterOverlayNodes(geometry: LogoGeometry, settings: GenerationSettings, offset: Point): SceneNode[] {
+function createSaferOverlayNodes(
+  geometry: LogoGeometry,
+  settings: GenerationSettings,
+  offset: Point,
+  reference?: SaferReferenceArtwork
+): SceneNode[] {
   const nodes: SceneNode[] = [];
-  const outer = settings.outer;
-  const bounds = geometry.bounds;
+  const safer = settings.safer;
+  const layout = createSaferLayout(geometry.bounds, safer, offset, reference);
+  const guideColor = safer.guideColor || '#FDAD78';
+  const strokeWidth = Math.max(0.5, safer.strokeWidth || 1);
+  const opacity = safer.opacity || 0.72;
 
-  const baseDimension = Math.min(bounds.width, bounds.height);
-  const margin = Math.max(2, baseDimension * (outer.marginPercent || 0.25));
+  layout.cornerCells.forEach((cell, index) => {
+    const area = figma.createRectangle();
+    area.name = `Safer Margin Area ${index + 1}`;
+    area.resize(cell.width, cell.height);
+    area.x = cell.x;
+    area.y = cell.y;
+    area.fills = [solidPaint(guideColor, Math.min(0.16, opacity * 0.12))];
+    area.strokes = [];
+    nodes.push(area);
+  });
 
-  const x = bounds.minX + offset.x - margin;
-  const y = bounds.minY + offset.y - margin;
-  const w = bounds.width + margin * 2;
-  const h = bounds.height + margin * 2;
-
-  // Outer Safe Zone Boundary Rectangle
-  if (outer.showOuterBorder !== false) {
+  {
+    const outerBounds = layout.outerBounds;
+    const logoBounds = layout.logoBounds;
     const borderNode = figma.createRectangle();
-    borderNode.name = 'Outer Safe Zone Boundary';
-    borderNode.resize(w, h);
-    borderNode.x = x;
-    borderNode.y = y;
+    borderNode.name = 'Safer Outer Boundary';
+    borderNode.resize(outerBounds.width, outerBounds.height);
+    borderNode.x = outerBounds.x;
+    borderNode.y = outerBounds.y;
     borderNode.fills = [];
-    applyStroke(borderNode, outer.borderColor || '#FDAD78', Math.max(0.5, outer.strokeWidth || 1), outer.opacity || 0.9);
+    applyStroke(borderNode, guideColor, strokeWidth, opacity);
     borderNode.strokeAlign = 'OUTSIDE';
-    borderNode.dashPattern = [4, 4];
+    borderNode.dashPattern = [6, 4];
     nodes.push(borderNode);
-  }
 
-  // Shaded Corner Clearance Boxes
-  if (outer.showCornerBoxes !== false && margin > 1) {
-    const cornerPositions = [
-      { cx: x, cy: y, name: 'Safe Zone Top-Left' },
-      { cx: x + w - margin, cy: y, name: 'Safe Zone Top-Right' },
-      { cx: x, cy: y + h - margin, name: 'Safe Zone Bottom-Left' },
-      { cx: x + w - margin, cy: y + h - margin, name: 'Safe Zone Bottom-Right' },
+    const dashPattern = [6, 4];
+    const outerRight = outerBounds.x + outerBounds.width;
+    const outerBottom = outerBounds.y + outerBounds.height;
+    const logoRight = logoBounds.x + logoBounds.width;
+    const logoBottom = logoBounds.y + logoBounds.height;
+    const guides: Array<{ from: Point; to: Point; name: string }> = [
+      { from: { x: logoBounds.x, y: outerBounds.y }, to: { x: logoBounds.x, y: outerBottom }, name: 'Safer Logo Edge Left' },
+      { from: { x: logoRight, y: outerBounds.y }, to: { x: logoRight, y: outerBottom }, name: 'Safer Logo Edge Right' },
+      { from: { x: outerBounds.x, y: logoBounds.y }, to: { x: outerRight, y: logoBounds.y }, name: 'Safer Logo Edge Top' },
+      { from: { x: outerBounds.x, y: logoBottom }, to: { x: outerRight, y: logoBottom }, name: 'Safer Logo Edge Bottom' }
     ];
-
-    for (const corner of cornerPositions) {
-      const cornerNode = figma.createRectangle();
-      cornerNode.name = corner.name;
-      cornerNode.resize(margin, margin);
-      cornerNode.x = corner.cx;
-      cornerNode.y = corner.cy;
-      cornerNode.fills = [solidPaint(outer.cornerColor || '#3d3d3d', 0.45)];
-      applyStroke(cornerNode, outer.borderColor || '#FDAD78', 0.8, 0.6);
-      cornerNode.strokeAlign = 'INSIDE';
-      nodes.push(cornerNode);
+    for (const guide of guides) {
+      nodes.push(createSvgLineNode(guide.from, guide.to, guideColor, strokeWidth, opacity, guide.name, dashPattern));
     }
   }
 
+  if (safer.spacingMode === 'element' && reference) {
+    layout.cornerCells.forEach((cell, index) => {
+      const mark = createSaferReferenceMark(reference, cell, safer.referenceOpacity);
+      mark.name = `Safer Reference Mark ${index + 1} · ${reference.name}`;
+      nodes.push(mark);
+    });
+  } else if (safer.spacingMode === 'percentage') {
+    const label = formatSaferPercentageLabel(safer.marginPercent);
+    layout.cornerCells.forEach((cell, index) => {
+      nodes.push(createSaferPercentageLabel(label, cell, guideColor, opacity, index));
+    });
+  }
+
   return nodes;
+}
+
+function createSaferReferenceMark(reference: SaferReferenceArtwork, cell: SaferCell, opacity: number): FrameNode {
+  const mark = figma.createNodeFromSvg(reference.svgText);
+  const usableWidth = Math.max(0.01, cell.width * 0.56);
+  const usableHeight = Math.max(0.01, cell.height * 0.56);
+  const scale = Math.max(0.01, Math.min(usableWidth / Math.max(0.01, mark.width), usableHeight / Math.max(0.01, mark.height)));
+  mark.rescale(scale);
+  mark.x = cell.x + (cell.width - mark.width) / 2;
+  mark.y = cell.y + (cell.height - mark.height) / 2;
+  mark.opacity = Math.min(1, Math.max(0.08, opacity || 0.38));
+  mark.clipsContent = false;
+  return mark;
+}
+
+function createSaferPercentageLabel(
+  label: string,
+  cell: SaferCell,
+  color: string,
+  opacity: number,
+  index: number
+): SceneNode {
+  const fontSize = Math.min(72, Math.max(8, Math.min(cell.width, cell.height) * 0.24));
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${round(cell.width)}" height="${round(cell.height)}" viewBox="0 0 ${round(cell.width)} ${round(cell.height)}"><text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle" fill="${color}" fill-opacity="${round(Math.min(1, Math.max(0.35, opacity)))}" font-family="Inter, Arial, sans-serif" font-size="${round(fontSize)}" font-weight="600">${label}</text></svg>`;
+  return createUnframedSvgNode(svg, cell.x, cell.y, `Safer Percentage Label ${index + 1} · ${label}`);
 }

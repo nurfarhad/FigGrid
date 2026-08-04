@@ -45,6 +45,7 @@ export function generateGridlines(geometry: LogoGeometry, settings: GenerationSe
         lines.push({
           id: `grid-bounds-${lineIdCounter++}`,
           kind: bl.kind,
+          value: bl.val,
           from: bl.from,
           to: bl.to,
           score: 10,
@@ -76,6 +77,7 @@ export function generateGridlines(geometry: LogoGeometry, settings: GenerationSe
         lines.push({
           id: `grid-center-${lineIdCounter++}`,
           kind: cl.kind,
+          value: cl.val,
           from: cl.from,
           to: cl.to,
           score: 9,
