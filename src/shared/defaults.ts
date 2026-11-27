@@ -1,6 +1,8 @@
 import type { BoxerAxis, GenerationSettings } from './types';
 
 export const SETTINGS_STORAGE_KEY = 'gridsmithSettings';
+export const MAX_ANCHORS = 500;
+export const MAX_HANDLES = 500;
 export const BOXER_COUNT_MIN = 2;
 export const BOXER_COUNT_MAX = 100;
 export const BOXER_SIZE_PERCENT_MIN = 2;
@@ -73,6 +75,11 @@ export const DEFAULT_SETTINGS: GenerationSettings = {
 
 export function cloneDefaultSettings(): GenerationSettings {
   return JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as GenerationSettings;
+}
+
+/** Formats a user-facing cap warning when geometry exceeds the render limit. */
+export function formatCapWarning(label: 'anchors' | 'handles', limit: number, total: number): string {
+  return `Showing ${limit.toLocaleString('en-US')} of ${total.toLocaleString('en-US')} ${label}. Simplify the artwork or select a smaller part to see all of them.`;
 }
 
 export function mergeSettings(input: unknown): GenerationSettings {

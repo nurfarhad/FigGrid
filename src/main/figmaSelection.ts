@@ -6,6 +6,9 @@ import {
   PLUGIN_NAMESPACE
 } from '../shared/branding';
 
+export const MAX_INSPECT_NODES = 3000;
+export const MAX_SAFER_SCAN_NODES = 500;
+
 const VALID_ROOT_TYPES = new Set<string>([
   'VECTOR',
   'BOOLEAN_OPERATION',
@@ -17,7 +20,8 @@ const VALID_ROOT_TYPES = new Set<string>([
   'ELLIPSE',
   'POLYGON',
   'STAR',
-  'LINE'
+  'LINE',
+  'TEXT'
 ]);
 
 const UNSUPPORTED_TYPES = new Set<string>(['CONNECTOR', 'WIDGET', 'SLICE', 'SECTION']);
@@ -72,11 +76,14 @@ export function validateSelection(): SelectionValidation {
     };
   }
 
-  inspectNodeTree(node, warnings, errors);
+  const stats = inspectAndEstimateNodeTree(node, warnings, errors);
+  const estimatedComplexity = stats.truncated
+    ? 'complex'
+    : estimateSelectionComplexity(stats.vectorLikeCount, stats.totalCount);
 
-  const stats = estimateNodeStats(node);
-  const estimatedComplexity = estimateSelectionComplexity(stats.vectorLikeCount, stats.totalCount);
-  if (estimatedComplexity === 'complex') {
+  if (stats.truncated) {
+    warnings.push('Large selection. Results may be slow; select just the logo for best results.');
+  } else if (estimatedComplexity === 'complex') {
     warnings.push('This logo is complex. Generated gridlines may be noisy; reducing Extend or disabling Diagonals can produce cleaner output.');
   }
 
@@ -112,8 +119,13 @@ export function getNodeBounds(node: SceneNode): { x: number; y: number; width: n
 export function getSaferReferenceCandidates(root: SceneNode): SaferReferenceCandidate[] {
   const rootBounds = getNodeBounds(root);
   const ranked: Array<SaferReferenceCandidate & { score: number }> = [];
+  let visited = 0;
 
   const visit = (node: SceneNode, depth: number) => {
+    if (visited >= MAX_SAFER_SCAN_NODES) return;
+    if (depth > 0 && isHiddenNode(node)) return;
+    visited += 1;
+
     if (depth > 0 && isUsableSaferReference(node)) {
       const bounds = getNodeBounds(node);
       if (bounds && bounds.width > 0 && bounds.height > 0) {
@@ -131,7 +143,10 @@ export function getSaferReferenceCandidates(root: SceneNode): SaferReferenceCand
     }
 
     if ('children' in node && depth < 5) {
-      for (const child of node.children) visit(child, depth + 1);
+      for (const child of node.children) {
+        if (visited >= MAX_SAFER_SCAN_NODES) break;
+        visit(child, depth + 1);
+      }
     }
   };
 
@@ -165,9 +180,12 @@ export function getSaferReferenceNode(root: SceneNode, nodeId?: string): SceneNo
   return undefined;
 }
 
+function isHiddenNode(node: SceneNode): boolean {
+  return 'visible' in node && node.visible === false;
+}
+
 function isUsableSaferReference(node: SceneNode): boolean {
-  const isVisible = !('visible' in node) || node.visible !== false;
-  return isVisible && VALID_ROOT_TYPES.has(node.type) && 'exportAsync' in node && !isGridsmithGeneratedNode(node);
+  return !isHiddenNode(node) && VALID_ROOT_TYPES.has(node.type) && 'exportAsync' in node && !isGridsmithGeneratedNode(node);
 }
 
 function scoreSaferReference(
@@ -205,25 +223,48 @@ function isGridsmithGeneratedNode(node: SceneNode): boolean {
   return false;
 }
 
-function inspectNodeTree(node: SceneNode, warnings: string[], errors: string[]): void {
-  if (node.type === 'TEXT') {
-    errors.push('This selection contains live text. Convert text to outlines before generating a construction grid.');
-    return;
-  }
+function inspectAndEstimateNodeTree(
+  root: SceneNode,
+  _warnings: string[],
+  errors: string[]
+): { totalCount: number; vectorLikeCount: number; truncated: boolean } {
+  let totalCount = 0;
+  let vectorLikeCount = 0;
+  let truncated = false;
 
-  if (UNSUPPORTED_TYPES.has(node.type)) {
-    errors.push(messageForUnsupportedNode(node));
-    return;
-  }
+  const visit = (node: SceneNode, depth: number) => {
+    if (totalCount >= MAX_INSPECT_NODES) {
+      truncated = true;
+      return;
+    }
+    if (depth > 0 && isHiddenNode(node)) return;
 
-  if (isImageOnlyNode(node)) {
-    errors.push('Raster images are not supported in v1. Use a vector logo or trace it first.');
-    return;
-  }
+    totalCount += 1;
+    if (isVectorLike(node)) vectorLikeCount += 1;
 
-  if ('children' in node) {
-    for (const child of node.children) inspectNodeTree(child, warnings, errors);
-  }
+    if (UNSUPPORTED_TYPES.has(node.type)) {
+      errors.push(messageForUnsupportedNode(node));
+      return;
+    }
+
+    if (isImageOnlyNode(node)) {
+      errors.push('Raster images are not supported in v1. Use a vector logo or trace it first.');
+      return;
+    }
+
+    if ('children' in node) {
+      for (const child of node.children) {
+        if (totalCount >= MAX_INSPECT_NODES) {
+          truncated = true;
+          break;
+        }
+        visit(child, depth + 1);
+      }
+    }
+  };
+
+  visit(root, 0);
+  return { totalCount, vectorLikeCount, truncated };
 }
 
 function isImageOnlyNode(node: SceneNode): boolean {
@@ -235,22 +276,8 @@ function isImageOnlyNode(node: SceneNode): boolean {
 }
 
 function messageForUnsupportedNode(node: SceneNode): string {
-  if (node.type === 'TEXT') return 'This selection contains live text. Convert text to outlines before generating a construction grid.';
   if (node.type === 'RECTANGLE' && isImageOnlyNode(node)) return 'Raster images are not supported in v1. Use a vector logo or trace it first.';
-  return `Unsupported selection type: ${node.type}. Select a vector logo, vector group, frame, or component.`;
-}
-
-function estimateNodeStats(node: SceneNode): { totalCount: number; vectorLikeCount: number } {
-  let totalCount = 1;
-  let vectorLikeCount = isVectorLike(node) ? 1 : 0;
-  if ('children' in node) {
-    for (const child of node.children) {
-      const childStats = estimateNodeStats(child);
-      totalCount += childStats.totalCount;
-      vectorLikeCount += childStats.vectorLikeCount;
-    }
-  }
-  return { totalCount, vectorLikeCount };
+  return `Unsupported selection type: ${node.type}. Select a vector logo, text layer, vector group, frame, or component.`;
 }
 
 function isVectorLike(node: SceneNode): boolean {

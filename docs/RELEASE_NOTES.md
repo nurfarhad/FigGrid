@@ -1,6 +1,17 @@
 # Gridsmith Release Notes
 
+## 3.1.0
+
+- **Text layer support**: Live text layers now work directly without converting text to outlines, and stay editable after generation. Text with missing fonts skips grey recolouring and shows a clear warning.
+- **Stroke & effect alignment fix**: Geometry export now measures a temporary clone's render bounds with drop shadows/blurs stripped and container backgrounds cleared, so overlays align accurately to stroked edges and skip frame corner anchors.
+- **Auto-layout & instance parent fix**: Overlays skip instance parents, resolve a safe container, and use absolute positioning inside auto-layout frames so siblings stay put.
+- **Safer error recovery**: Failed generations clean up any partial layers, preserve previously generated overlays, and always clear the busy indicator.
+- **Performance & responsiveness**: Straight handle, gridline, Boxer, and Safer lines now use native Figma vector nodes instead of per-line SVG imports; selection checks are debounced, single-pass, skip hidden layers, and stop early on huge selections; settings saves are debounced.
+- **Cap warnings**: When complex artwork exceeds the 500-anchor or 500-handle display limit, the UI now displays a formatted warning.
+
 ## Rebrand — plugin renamed from its previous name to Gridsmith to comply with Figma Community naming guidelines. No functional changes.
+
+- New Gridsmith logo (Anchor Curve mark) added to the plugin header and brand assets.
 
 ## Unreleased
 

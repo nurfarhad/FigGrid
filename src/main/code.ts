@@ -2,7 +2,7 @@ import { parseSvg } from '../geometry/parseSvg';
 import { OVERLAY_PREFIX, PLUGIN_NAME } from '../shared/branding';
 import { mergeSettings, SETTINGS_STORAGE_KEY } from '../shared/defaults';
 import type { GenerationSettings, PluginToUIMessage, UIToPluginMessage } from '../shared/types';
-import { exportSelectionToSvg } from './figmaExport';
+import { exportForGeometry, type GeometryExportResult } from './figmaExport';
 import { createOverlay, clearGridsmithOverlays, type SaferReferenceArtwork } from './figmaOverlay';
 import { getNodeBounds, getSaferReferenceCandidates, getSaferReferenceNode, getSelectedNode, validateSelection } from './figmaSelection';
 
@@ -10,8 +10,14 @@ figma.showUI(__html__, { width: 380, height: 560, themeColors: true });
 
 void boot();
 
+let selectionChangeTimer: ReturnType<typeof setTimeout> | undefined;
+
 figma.on('selectionchange', () => {
-  postSelectionStatus();
+  if (selectionChangeTimer !== undefined) clearTimeout(selectionChangeTimer);
+  selectionChangeTimer = setTimeout(() => {
+    selectionChangeTimer = undefined;
+    postSelectionStatus();
+  }, 120);
 });
 
 figma.ui.onmessage = async (message: UIToPluginMessage) => {
@@ -22,7 +28,7 @@ figma.ui.onmessage = async (message: UIToPluginMessage) => {
     }
 
     if (message.type === 'save-settings') {
-      await figma.clientStorage.setAsync(SETTINGS_STORAGE_KEY, message.payload);
+      await figma.clientStorage.setAsync(SETTINGS_STORAGE_KEY, mergeSettings(message.payload));
       return;
     }
 
@@ -44,6 +50,7 @@ figma.ui.onmessage = async (message: UIToPluginMessage) => {
       await generate(settings);
     }
   } catch (error) {
+    post({ type: 'busy', payload: { busy: false } });
     post({
       type: 'generation-error',
       payload: {
@@ -76,17 +83,19 @@ async function generate(settings: GenerationSettings): Promise<void> {
   }
 
   post({ type: 'busy', payload: { busy: true, label: 'Exporting SVG' } });
-  let svgText = '';
+  let exported: GeometryExportResult;
   try {
-    svgText = await exportSelectionToSvg(selectedNode);
+    exported = await exportForGeometry(selectedNode);
   } catch (error) {
     throw new Error(`SVG export failed. ${error instanceof Error ? error.message : ''}`.trim());
   }
 
   post({ type: 'busy', payload: { busy: true, label: 'Parsing geometry' } });
-  const geometry = parseSvg(svgText, bounds);
+  const geometry = parseSvg(exported.svgText, exported.bounds);
   const status = {
     ...validation,
+    width: exported.bounds.width,
+    height: exported.bounds.height,
     pathCount: geometry.stats.pathCount,
     anchorCount: geometry.stats.anchorCount,
     estimatedComplexity: geometry.stats.estimatedComplexity,
@@ -110,11 +119,11 @@ async function generate(settings: GenerationSettings): Promise<void> {
     }
 
     post({ type: 'busy', payload: { busy: true, label: 'Preparing spacing element' } });
-    const referenceSvg = await exportSelectionToSvg(referenceNode);
+    const referenceExport = await exportForGeometry(referenceNode);
     saferReference = {
-      svgText: referenceSvg,
-      width: referenceBounds.width,
-      height: referenceBounds.height,
+      svgText: referenceExport.svgText,
+      width: referenceExport.bounds.width,
+      height: referenceExport.bounds.height,
       name: selectedCandidate.name
     };
     effectiveSettings = {
@@ -124,7 +133,7 @@ async function generate(settings: GenerationSettings): Promise<void> {
   }
 
   post({ type: 'busy', payload: { busy: true, label: 'Creating overlays' } });
-  const result = createOverlay({
+  const result = await createOverlay({
     selectedNode,
     selectedNodeName: validation.nodeName || selectedNode.name,
     geometry,

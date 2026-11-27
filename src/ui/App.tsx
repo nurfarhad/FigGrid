@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import {
   BOXER_COUNT_MAX,
@@ -8,6 +8,7 @@ import {
   cloneDefaultSettings
 } from '../shared/defaults';
 import type { GenerationSettings, ModuleSettings, PluginToUIMessage, SelectionValidation, UIToPluginMessage } from '../shared/types';
+import { BrandMark } from './BrandMark';
 
 type SettingsPatch = {
   activeTab?: GenerationSettings['activeTab'];
@@ -35,7 +36,9 @@ export default function App() {
   const [busy, setBusy]                         = useState(false);
   const [busyLabel, setBusyLabel]               = useState('');
   const [error, setError]                       = useState<string | undefined>();
+  const [generationWarnings, setGenerationWarnings] = useState<string[]>([]);
   const [settingsHydrated, setSettingsHydrated] = useState(false);
+  const previousNodeIdRef                       = useRef<string | undefined>(undefined);
 
   useEffect(() => {
     window.onmessage = (event: MessageEvent<{ pluginMessage: PluginToUIMessage }>) => {
@@ -46,13 +49,21 @@ export default function App() {
         setSettings(message.payload);
         setSettingsHydrated(true);
       }
-      if (message.type === 'selection-status') setSelection(message.payload);
+      if (message.type === 'selection-status') {
+        if (previousNodeIdRef.current !== message.payload.nodeId || !message.payload.ok) {
+          setGenerationWarnings([]);
+        }
+        previousNodeIdRef.current = message.payload.nodeId;
+        setSelection(message.payload);
+      }
       if (message.type === 'generation-complete') {
         setError(undefined);
+        setGenerationWarnings(message.payload.warnings || []);
         setBusy(false);
       }
       if (message.type === 'generation-error') {
         setError(message.payload.message);
+        setGenerationWarnings([]);
         setBusy(false);
       }
       if (message.type === 'busy') {
@@ -66,7 +77,10 @@ export default function App() {
 
   useEffect(() => {
     if (!settingsHydrated) return;
-    post({ type: 'save-settings', payload: settings });
+    const timer = window.setTimeout(() => {
+      post({ type: 'save-settings', payload: settings });
+    }, 300);
+    return () => window.clearTimeout(timer);
   }, [settings, settingsHydrated]);
 
   const activeTab         = settings.activeTab || 'grider';
@@ -110,8 +124,20 @@ export default function App() {
     }));
   };
 
+  const visibleWarnings   = useMemo(() => {
+    const seen = new Set<string>();
+    const combined: string[] = [];
+    for (const warning of [...generationWarnings, ...selection.warnings]) {
+      if (!seen.has(warning)) {
+        seen.add(warning);
+        combined.push(warning);
+      }
+    }
+    return combined;
+  }, [generationWarnings, selection.warnings]);
   const generate = (all = false) => {
     setError(undefined);
+    setGenerationWarnings([]);
     const resolvedSettings = activeTab === 'safer' && settings.safer.spacingMode === 'element' && saferReference
       ? { ...settings, safer: { ...settings.safer, referenceNodeId: saferReference.nodeId } }
       : settings;
@@ -129,11 +155,17 @@ export default function App() {
     <main className="appShell">
       {/* ── Top Bar ──────────────────────────────── */}
       <header className="topBar">
-        <div className="selectionGroup">
-          <Icon name={selection.ok ? 'target' : 'layers'} />
-          <span className={`selectionTitle ${selection.ok ? 'ready' : ''}`}>
-            {selection.ok ? (selection.nodeName || 'SELECTED VECTOR').toUpperCase() : 'NO VECTOR SELECTED'}
+        <div className="brandArea">
+          <span title="Gridsmith" aria-label="Gridsmith" style={{ display: 'inline-flex', flexShrink: 0 }}>
+            <BrandMark size={18} className="brandMark" />
           </span>
+          <span className="brandDivider" aria-hidden="true" />
+          <div className="selectionGroup">
+            <Icon name={selection.ok ? 'target' : 'layers'} />
+            <span className={`selectionTitle ${selection.ok ? 'ready' : ''}`}>
+              {selection.ok ? (selection.nodeName || 'SELECTED VECTOR').toUpperCase() : 'NO VECTOR SELECTED'}
+            </span>
+          </div>
         </div>
         <div className="topTools">
           <span className={`statusPill ${statusState}`}>
@@ -188,10 +220,10 @@ export default function App() {
       {/* ── Scroll Area ─────────────────────────── */}
       <div className="scrollArea">
         {/* Notice / Errors */}
-        {(selection.warnings.length > 0 || error) && (
+        {(visibleWarnings.length > 0 || error) && (
           <section className="notice">
             {error && <p>{error}</p>}
-            {selection.warnings.slice(0, 2).map((warning) => <p key={warning}>{warning}</p>)}
+            {visibleWarnings.slice(0, 3).map((warning) => <p key={warning}>{warning}</p>)}
           </section>
         )}
 

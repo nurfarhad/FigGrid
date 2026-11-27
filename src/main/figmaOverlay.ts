@@ -3,6 +3,7 @@ import type { Gridline, LogoGeometry, OutlineSegment, Point } from '../geometry/
 import { createBoxerGridLayout } from '../geometry/boxerGrid';
 import { createSaferLayout, formatSaferPercentageLabel, type SaferCell } from '../geometry/saferLayout';
 import { generateGridlines } from '../geometry/gridlines';
+import { formatCapWarning, MAX_ANCHORS, MAX_HANDLES } from '../shared/defaults';
 import { solidPaint, applyStroke } from './figmaStyles';
 import {
   MODULE_PREFIX,
@@ -12,6 +13,7 @@ import {
 
 const ORIGINAL_ARTWORK_COLOR = '#bfbfbf';
 const MAX_BOXER_GRID_LINES = 600;
+const OVERLAY_PARENT_TYPES = new Set<string>(['FRAME', 'GROUP', 'SECTION', 'COMPONENT', 'PAGE']);
 
 type OverlayContext = {
   selectedNode: SceneNode;
@@ -41,6 +43,8 @@ type EditablePaintNode = SceneNode & {
   strokes?: readonly Paint[] | typeof figma.mixed;
 };
 
+type NodeTracker = <T extends SceneNode>(node: T) => T;
+
 export function clearGridsmithOverlays(originalNodeId?: string): number {
   const overlays = figma.currentPage.findAll((node) => {
     const isNamedOverlay = node.name.startsWith(OVERLAY_PREFIX);
@@ -55,98 +59,179 @@ export function clearGridsmithOverlays(originalNodeId?: string): number {
   return overlays.length;
 }
 
-export function createOverlay(context: OverlayContext): GenerationResult {
-  const { selectedNode, selectedNodeName, geometry, settings, saferReference } = context;
-  if (settings.output.clearPrevious) clearGridsmithOverlays(selectedNode.id);
-
-  const offset = placementOffset(geometry, settings);
-  const moduleGroups: SceneNode[] = [];
-  const warnings = [...geometry.warnings];
-  let anchorsCreated = 0;
-  let handlesCreated = 0;
-  let outlinesCreated = 0;
-  let circleGuidesCreated = 0;
-  let gridlinesCreated = 0;
-
-  const tab = settings.activeTab || 'grider';
-
-  if (tab === 'boxer') {
-    const nodes = createBoxerOverlayNodes(geometry, settings, offset);
-    gridlinesCreated = nodes.length;
-    const group = groupIfAny(nodes, `${MODULE_PREFIX} Boxer Grid`);
-    if (group) moduleGroups.push(group);
-  } else if (tab === 'safer') {
-    const nodes = createSaferOverlayNodes(geometry, settings, offset, saferReference);
-    gridlinesCreated = nodes.length;
-    const group = groupIfAny(nodes, `${MODULE_PREFIX} Safer Clear Space`);
-    if (group) moduleGroups.push(group);
-  } else {
-    // Grider Mode (default)
-    if (settings.modules.gridlines) {
-      const gridlines = generateGridlines(offsetGeometry(geometry, offset), settings);
-      const nodes = createGridlineNodes(gridlines, settings);
-      gridlinesCreated = nodes.length;
-      const group = groupIfAny(nodes, `${MODULE_PREFIX} Gridlines`);
-      if (group) moduleGroups.push(group);
+/**
+ * Finds the nearest safe container for an overlay group, skipping instances
+ * and any nodes nested inside an instance.
+ */
+export function resolveOverlayParent(selectedNode: SceneNode): BaseNode & ChildrenMixin {
+  let current: BaseNode | null = selectedNode.parent;
+  while (current) {
+    if (OVERLAY_PARENT_TYPES.has(current.type) && !isInsideInstance(current) && 'appendChild' in current) {
+      return current as BaseNode & ChildrenMixin;
     }
+    current = current.parent;
+  }
+  return figma.currentPage;
+}
 
-    if (settings.modules.outlines) {
-      const outlineNode = createOutlineNode(geometry, settings, offset);
-      if (outlineNode) {
-        outlinesCreated = geometry.outlineSegments.length;
-        const outlineNodes = [outlineNode];
-        const circleNodes = createCircleGuideNodes(geometry, settings, offset);
-        circleGuidesCreated = circleNodes.length;
-        const circleGroup = groupIfAny(circleNodes, `${MODULE_PREFIX} Circles`);
-        if (circleGroup) outlineNodes.push(circleGroup);
-        const group = groupIfAny(outlineNodes, `${MODULE_PREFIX} Outlines`);
+function isInsideInstance(node: BaseNode): boolean {
+  let current: BaseNode | null = node;
+  while (current) {
+    if (current.type === 'INSTANCE') return true;
+    current = current.parent;
+  }
+  return false;
+}
+
+export async function createOverlay(context: OverlayContext): Promise<GenerationResult> {
+  const { selectedNode, selectedNodeName, geometry, settings, saferReference } = context;
+  const created: SceneNode[] = [];
+  const track: NodeTracker = <T extends SceneNode>(node: T): T => {
+    created.push(node);
+    return node;
+  };
+
+  try {
+    const offset = placementOffset(geometry, settings);
+    const moduleGroups: SceneNode[] = [];
+    const warnings = [...geometry.warnings];
+    let anchorsCreated = 0;
+    let handlesCreated = 0;
+    let outlinesCreated = 0;
+    let circleGuidesCreated = 0;
+    let gridlinesCreated = 0;
+
+    const tab = settings.activeTab || 'grider';
+
+    if (tab === 'boxer') {
+      const nodes = createBoxerOverlayNodes(geometry, settings, offset, track);
+      gridlinesCreated = nodes.length;
+      const group = groupIfAny(nodes, `${MODULE_PREFIX} Boxer Grid`, track);
+      if (group) moduleGroups.push(group);
+    } else if (tab === 'safer') {
+      const nodes = createSaferOverlayNodes(geometry, settings, offset, track, saferReference);
+      gridlinesCreated = nodes.length;
+      const group = groupIfAny(nodes, `${MODULE_PREFIX} Safer Clear Space`, track);
+      if (group) moduleGroups.push(group);
+    } else {
+      // Grider Mode (default)
+      if (settings.modules.gridlines) {
+        const gridlines = generateGridlines(offsetGeometry(geometry, offset), settings);
+        const nodes = createGridlineNodes(gridlines, settings, track);
+        gridlinesCreated = nodes.length;
+        const group = groupIfAny(nodes, `${MODULE_PREFIX} Gridlines`, track);
+        if (group) moduleGroups.push(group);
+      }
+
+      if (settings.modules.outlines) {
+        const outlineNode = createOutlineNode(geometry, settings, offset, track);
+        if (outlineNode) {
+          outlinesCreated = geometry.outlineSegments.length;
+          const outlineNodes = [outlineNode];
+          const circleNodes = createCircleGuideNodes(geometry, settings, offset, track);
+          circleGuidesCreated = circleNodes.length;
+          const circleGroup = groupIfAny(circleNodes, `${MODULE_PREFIX} Circles`, track);
+          if (circleGroup) outlineNodes.push(circleGroup);
+          const group = groupIfAny(outlineNodes, `${MODULE_PREFIX} Outlines`, track);
+          if (group) moduleGroups.push(group);
+        }
+      }
+
+      if (settings.modules.handles) {
+        const nodes = createHandleNodes(geometry, settings, offset, track);
+        handlesCreated = nodes.length;
+        if (geometry.handles.length > MAX_HANDLES) {
+          warnings.push(formatCapWarning('handles', MAX_HANDLES, geometry.handles.length));
+        }
+        const group = groupIfAny(nodes, `${MODULE_PREFIX} Handles`, track);
+        if (group) moduleGroups.push(group);
+      }
+
+      if (settings.modules.anchors) {
+        const nodes = createAnchorNodes(geometry, settings, offset, track);
+        anchorsCreated = nodes.length;
+        if (geometry.anchors.length > MAX_ANCHORS) {
+          warnings.push(formatCapWarning('anchors', MAX_ANCHORS, geometry.anchors.length));
+        }
+        const group = groupIfAny(nodes, `${MODULE_PREFIX} Anchors`, track);
         if (group) moduleGroups.push(group);
       }
     }
 
-    if (settings.modules.handles) {
-      const nodes = createHandleNodes(geometry, settings, offset);
-      handlesCreated = nodes.length;
-      const group = groupIfAny(nodes, `${MODULE_PREFIX} Handles`);
-      if (group) moduleGroups.push(group);
+    if (moduleGroups.length === 0) {
+      throw new Error('No overlay nodes were created. Try enabling at least one module or using a simpler vector logo.');
     }
 
-    if (settings.modules.anchors) {
-      const nodes = createAnchorNodes(geometry, settings, offset);
-      anchorsCreated = nodes.length;
-      const group = groupIfAny(nodes, `${MODULE_PREFIX} Anchors`);
-      if (group) moduleGroups.push(group);
+    if (settings.output.clearPrevious) {
+      clearGridsmithOverlays(selectedNode.id);
     }
+
+    const parent = resolveOverlayParent(selectedNode);
+    const overlayGroup = track(figma.group(moduleGroups, figma.currentPage));
+    const intendedAbs = { x: overlayGroup.x, y: overlayGroup.y };
+
+    overlayGroup.name = `${OVERLAY_PREFIX} ${selectedNodeName}`;
+    overlayGroup.setSharedPluginData(PLUGIN_NAMESPACE, 'originalNodeId', selectedNode.id);
+    overlayGroup.setSharedPluginData(PLUGIN_NAMESPACE, 'generatedAt', new Date().toISOString());
+    overlayGroup.setSharedPluginData(PLUGIN_NAMESPACE, 'settings', JSON.stringify(settings));
+    overlayGroup.locked = settings.output.lockOverlay;
+
+    if (parent !== figma.currentPage) {
+      if (selectedNode.parent === parent) {
+        const nodeIndex = parent.children.indexOf(selectedNode);
+        if (nodeIndex !== -1) {
+          parent.insertChild(nodeIndex + 1, overlayGroup);
+        } else {
+          parent.appendChild(overlayGroup);
+        }
+      } else {
+        parent.appendChild(overlayGroup);
+      }
+
+      if ('layoutMode' in parent && parent.layoutMode !== 'NONE') {
+        overlayGroup.layoutPositioning = 'ABSOLUTE';
+      }
+
+      const localPos = pagePointToParentLocal(parent, intendedAbs.x, intendedAbs.y);
+      overlayGroup.x = localPos.x;
+      overlayGroup.y = localPos.y;
+    } else if (selectedNode.parent === figma.currentPage) {
+      const nodeIndex = figma.currentPage.children.indexOf(selectedNode);
+      if (nodeIndex !== -1 && figma.currentPage.children.length > 1) {
+        figma.currentPage.insertChild(nodeIndex + 1, overlayGroup);
+      }
+    }
+
+    await recolorOriginalArtwork(selectedNode, warnings);
+    figma.currentPage.selection = [selectedNode];
+
+    return {
+      overlayGroupId: overlayGroup.id,
+      anchorsCreated,
+      handlesCreated,
+      outlinesCreated,
+      circleGuidesCreated,
+      gridlinesCreated,
+      warnings
+    };
+  } catch (error) {
+    for (const node of created) {
+      if (!node.removed) node.remove();
+    }
+    throw error;
   }
+}
 
-  if (moduleGroups.length === 0) {
-    throw new Error('No overlay nodes were created. Try enabling at least one module or using a simpler vector logo.');
-  }
-
-  const parent = selectedNode.parent || figma.currentPage;
-  const overlayGroup = figma.group(moduleGroups, parent);
-  overlayGroup.name = `${OVERLAY_PREFIX} ${selectedNodeName}`;
-  overlayGroup.setSharedPluginData(PLUGIN_NAMESPACE, 'originalNodeId', selectedNode.id);
-  overlayGroup.setSharedPluginData(PLUGIN_NAMESPACE, 'generatedAt', new Date().toISOString());
-  overlayGroup.setSharedPluginData(PLUGIN_NAMESPACE, 'settings', JSON.stringify(settings));
-  overlayGroup.locked = settings.output.lockOverlay;
-
-  const nodeIndex = parent.children.indexOf(selectedNode);
-  if (nodeIndex !== -1 && parent.children.length > 1) {
-    parent.insertChild(nodeIndex + 1, overlayGroup);
-  }
-
-  recolorOriginalArtwork(selectedNode);
-  figma.currentPage.selection = [selectedNode];
-
+function pagePointToParentLocal(parent: BaseNode, absX: number, absY: number): Point {
+  if (!('absoluteTransform' in parent)) return { x: absX, y: absY };
+  const [[a, c, tx], [b, d, ty]] = parent.absoluteTransform;
+  const dx = absX - tx;
+  const dy = absY - ty;
+  const det = a * d - b * c;
+  if (Math.abs(det) < 1e-8) return { x: dx, y: dy };
   return {
-    overlayGroupId: overlayGroup.id,
-    anchorsCreated,
-    handlesCreated,
-    outlinesCreated,
-    circleGuidesCreated,
-    gridlinesCreated,
-    warnings
+    x: (d * dx - c * dy) / det,
+    y: (-b * dx + a * dy) / det
   };
 }
 
@@ -159,11 +244,16 @@ function addOffset(point: Point, offset: Point): Point {
   return { x: point.x + offset.x, y: point.y + offset.y };
 }
 
-function createAnchorNodes(geometry: LogoGeometry, settings: GenerationSettings, offset: Point): SceneNode[] {
+function createAnchorNodes(
+  geometry: LogoGeometry,
+  settings: GenerationSettings,
+  offset: Point,
+  track: NodeTracker
+): SceneNode[] {
   const size = settings.style.pointSize;
-  return geometry.anchors.slice(0, 500).map((anchor) => {
+  return geometry.anchors.slice(0, MAX_ANCHORS).map((anchor) => {
     const point = addOffset(anchor.point, offset);
-    const node = figma.createRectangle();
+    const node = track(figma.createRectangle());
     node.name = `Anchor ${anchor.pathIndex}:${anchor.commandIndex}`;
     node.resize(size, size);
     node.x = point.x - size / 2;
@@ -176,20 +266,33 @@ function createAnchorNodes(geometry: LogoGeometry, settings: GenerationSettings,
   });
 }
 
-function createHandleNodes(geometry: LogoGeometry, settings: GenerationSettings, offset: Point): SceneNode[] {
+function createHandleNodes(
+  geometry: LogoGeometry,
+  settings: GenerationSettings,
+  offset: Point,
+  track: NodeTracker
+): SceneNode[] {
   const nodes: SceneNode[] = [];
   const pointSize = Math.max(3, settings.style.pointSize * 0.72);
-  const handleLimit = geometry.handles.slice(0, 500);
+  const handleLimit = geometry.handles.slice(0, MAX_HANDLES);
 
   for (const handle of handleLimit) {
     for (const control of [handle.handleIn, handle.handleOut]) {
       if (!control) continue;
       const anchor = addOffset(handle.anchor, offset);
       const point = addOffset(control, offset);
-      const line = createSvgLineNode(anchor, point, settings.style.handleColor, settings.style.strokeWidth, settings.style.opacity, `Handle line ${handle.pathIndex}:${handle.commandIndex}`);
+      const line = createLineVector(
+        anchor,
+        point,
+        settings.style.handleColor,
+        settings.style.strokeWidth,
+        settings.style.opacity,
+        `Handle line ${handle.pathIndex}:${handle.commandIndex}`,
+        track
+      );
       nodes.push(line);
 
-      const marker = figma.createEllipse();
+      const marker = track(figma.createEllipse());
       marker.name = `Handle point ${handle.pathIndex}:${handle.commandIndex}`;
       marker.resize(pointSize, pointSize);
       marker.x = point.x - pointSize / 2;
@@ -204,37 +307,56 @@ function createHandleNodes(geometry: LogoGeometry, settings: GenerationSettings,
   return nodes;
 }
 
-function createGridlineNodes(gridlines: Gridline[], settings: GenerationSettings): SceneNode[] {
+function createGridlineNodes(gridlines: Gridline[], settings: GenerationSettings, track: NodeTracker): SceneNode[] {
   return gridlines.map((gridline) =>
-    createSvgLineNode(
+    createLineVector(
       gridline.from,
       gridline.to,
       settings.style.gridlineColor || settings.style.guideColor,
       settings.style.strokeWidth,
       settings.style.opacity,
-      `Gridline ${gridline.kind}`
+      `Gridline ${gridline.kind}`,
+      track
     )
   );
 }
 
-function recolorOriginalArtwork(node: SceneNode): void {
-  if (shouldRecolorNode(node)) recolorPaints(node);
+async function recolorOriginalArtwork(node: SceneNode, warnings: string[]): Promise<void> {
+  if (shouldRecolorNode(node)) await recolorPaints(node, warnings);
 
   if ('children' in node) {
-    for (const child of node.children) recolorOriginalArtwork(child);
+    for (const child of node.children) await recolorOriginalArtwork(child, warnings);
   }
 }
 
 function shouldRecolorNode(node: SceneNode): boolean {
-  return !['GROUP', 'FRAME', 'COMPONENT', 'INSTANCE', 'TEXT', 'SLICE', 'SECTION'].includes(node.type);
+  return !['GROUP', 'FRAME', 'COMPONENT', 'INSTANCE', 'SLICE', 'SECTION'].includes(node.type);
 }
 
-function recolorPaints(node: SceneNode): void {
+async function recolorPaints(node: SceneNode, warnings: string[]): Promise<void> {
+  if (node.type === 'TEXT') {
+    if (node.hasMissingFont) {
+      const missingFontWarning = 'Some text uses a missing font, so it kept its original colour.';
+      if (!warnings.includes(missingFontWarning)) warnings.push(missingFontWarning);
+      return;
+    }
+
+    try {
+      const fonts = node.getRangeAllFontNames(0, node.characters.length);
+      await Promise.all(fonts.map((font) => figma.loadFontAsync(font)));
+    } catch {
+      return;
+    }
+  }
+
   const paint = solidPaint(ORIGINAL_ARTWORK_COLOR, 1);
   const paintNode = node as EditablePaintNode;
 
   try {
-    if (paintNode.fills && hasVisibleNonImagePaints(paintNode.fills)) {
+    if (
+      paintNode.fills &&
+      (hasVisibleNonImagePaints(paintNode.fills) || (node.type === 'TEXT' && paintNode.fills === figma.mixed))
+    ) {
       paintNode.fills = [paint];
     }
   } catch {
@@ -258,11 +380,16 @@ function hasVisiblePaints(paints: readonly Paint[] | typeof figma.mixed): paints
   return Array.isArray(paints) && paints.some((paint) => paint.visible !== false);
 }
 
-function createCircleGuideNodes(geometry: LogoGeometry, settings: GenerationSettings, offset: Point): SceneNode[] {
+function createCircleGuideNodes(
+  geometry: LogoGeometry,
+  settings: GenerationSettings,
+  offset: Point,
+  track: NodeTracker
+): SceneNode[] {
   return detectCircleGuides(geometry).map((circle, index) => {
     const center = addOffset(circle.center, offset);
     const diameter = circle.radius * 2;
-    const node = figma.createEllipse();
+    const node = track(figma.createEllipse());
     node.name = `Circle guide ${index + 1}`;
     node.resize(diameter, diameter);
     node.x = center.x - circle.radius;
@@ -369,7 +496,12 @@ function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
 
-function createOutlineNode(geometry: LogoGeometry, settings: GenerationSettings, offset: Point): SceneNode | undefined {
+function createOutlineNode(
+  geometry: LogoGeometry,
+  settings: GenerationSettings,
+  offset: Point,
+  track: NodeTracker
+): SceneNode | undefined {
   if (geometry.outlineSegments.length === 0) return undefined;
 
   const padding = Math.max(4, settings.style.strokeWidth * 2);
@@ -403,7 +535,7 @@ function createOutlineNode(geometry: LogoGeometry, settings: GenerationSettings,
     .join(' ');
 
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${round(localBounds.width)}" height="${round(localBounds.height)}" viewBox="0 0 ${round(localBounds.width)} ${round(localBounds.height)}"><path d="${d}" fill="none" stroke="${settings.style.outlineColor}" stroke-width="${round(settings.style.strokeWidth)}" stroke-linecap="round" stroke-linejoin="round" opacity="${round(settings.style.opacity)}"/></svg>`;
-  return createUnframedSvgNode(svg, localBounds.minX, localBounds.minY, 'Gridsmith outline');
+  return createUnframedSvgNode(svg, localBounds.minX, localBounds.minY, 'Gridsmith outline', track);
 }
 
 function toLocal(point: Point, bounds: { minX: number; minY: number }): Point {
@@ -414,30 +546,54 @@ function round(value: number): number {
   return Math.round(value * 1000) / 1000;
 }
 
-function createSvgLineNode(
+/** Computes relative vector path data and top-left placement for a straight line. */
+export function buildLineVectorGeometry(from: Point, to: Point): { x: number; y: number; data: string } {
+  const minX = Math.min(from.x, to.x);
+  const minY = Math.min(from.y, to.y);
+  const x1 = round(from.x - minX);
+  const y1 = round(from.y - minY);
+  const x2 = round(to.x - minX);
+  const y2 = round(to.y - minY);
+  return {
+    x: minX,
+    y: minY,
+    data: `M ${x1} ${y1} L ${x2} ${y2}`
+  };
+}
+
+export function createLineVector(
   from: Point,
   to: Point,
   color: string,
   width: number,
   opacity: number,
   name: string,
+  track: NodeTracker,
   dashPattern?: number[]
-): SceneNode {
-  const padding = Math.max(4, width * 2);
-  const minX = Math.min(from.x, to.x) - padding;
-  const minY = Math.min(from.y, to.y) - padding;
-  const svgWidth = Math.max(Math.abs(to.x - from.x) + padding * 2, padding * 2 + width);
-  const svgHeight = Math.max(Math.abs(to.y - from.y) + padding * 2, padding * 2 + width);
-  const start = { x: from.x - minX, y: from.y - minY };
-  const end = { x: to.x - minX, y: to.y - minY };
-  const d = `M ${round(start.x)} ${round(start.y)} L ${round(end.x)} ${round(end.y)}`;
-  const dash = dashPattern?.length ? ` stroke-dasharray="${dashPattern.map(round).join(' ')}"` : '';
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${round(svgWidth)}" height="${round(svgHeight)}" viewBox="0 0 ${round(svgWidth)} ${round(svgHeight)}"><path d="${d}" fill="none" stroke="${color}" stroke-width="${round(width)}" stroke-linecap="butt" opacity="${round(opacity)}"${dash}/></svg>`;
-  return createUnframedSvgNode(svg, minX, minY, name);
+): VectorNode {
+  const { x, y, data } = buildLineVectorGeometry(from, to);
+  const vector = track(figma.createVector());
+  vector.name = name;
+  vector.vectorPaths = [{ windingRule: 'NONE', data }];
+  vector.x = x;
+  vector.y = y;
+  vector.fills = [];
+  applyStroke(vector, color, width, opacity);
+  vector.strokeCap = 'NONE';
+  if (dashPattern && dashPattern.length > 0) {
+    vector.dashPattern = dashPattern;
+  }
+  return vector;
 }
 
-function createUnframedSvgNode(svg: string, x: number, y: number, name: string): SceneNode {
-  let node: SceneNode = figma.createNodeFromSvg(svg);
+function createUnframedSvgNode(
+  svg: string,
+  x: number,
+  y: number,
+  name: string,
+  track: NodeTracker
+): SceneNode {
+  let node: SceneNode = track(figma.createNodeFromSvg(svg));
   node.x = x;
   node.y = y;
 
@@ -446,6 +602,7 @@ function createUnframedSvgNode(svg: string, x: number, y: number, name: string):
     const childX = node.x + child.x;
     const childY = node.y + child.y;
     figma.currentPage.appendChild(child);
+    track(child);
     child.x = childX;
     child.y = childY;
     node.remove();
@@ -457,9 +614,9 @@ function createUnframedSvgNode(svg: string, x: number, y: number, name: string):
   return node;
 }
 
-function groupIfAny(nodes: SceneNode[], name: string): GroupNode | undefined {
+function groupIfAny(nodes: SceneNode[], name: string, track: NodeTracker): GroupNode | undefined {
   if (nodes.length === 0) return undefined;
-  const group = figma.group(nodes, figma.currentPage);
+  const group = track(figma.group(nodes, figma.currentPage));
   group.name = name;
   return group;
 }
@@ -496,7 +653,12 @@ function offsetGeometry(geometry: LogoGeometry, offset: Point): LogoGeometry {
   };
 }
 
-function createBoxerOverlayNodes(geometry: LogoGeometry, settings: GenerationSettings, offset: Point): SceneNode[] {
+function createBoxerOverlayNodes(
+  geometry: LogoGeometry,
+  settings: GenerationSettings,
+  offset: Point,
+  track: NodeTracker
+): SceneNode[] {
   const nodes: SceneNode[] = [];
   const boxer = settings.boxer;
   const layout = createBoxerGridLayout(geometry.bounds, boxer, offset);
@@ -507,25 +669,27 @@ function createBoxerOverlayNodes(geometry: LogoGeometry, settings: GenerationSet
 
   // Vertical lines
   for (const x of layout.verticalPositions) {
-    nodes.push(createSvgLineNode(
+    nodes.push(createLineVector(
       { x, y: layout.startY },
       { x, y: layout.endY },
       boxer.gridColor || '#FDAD78',
       boxer.strokeWidth || 1,
       boxer.opacity || 0.8,
-      'Boxer Gridline V'
+      'Boxer Gridline V',
+      track
     ));
   }
 
   // Horizontal lines
   for (const y of layout.horizontalPositions) {
-    nodes.push(createSvgLineNode(
+    nodes.push(createLineVector(
       { x: layout.startX, y },
       { x: layout.endX, y },
       boxer.gridColor || '#FDAD78',
       boxer.strokeWidth || 1,
       boxer.opacity || 0.8,
-      'Boxer Gridline H'
+      'Boxer Gridline H',
+      track
     ));
   }
 
@@ -536,6 +700,7 @@ function createSaferOverlayNodes(
   geometry: LogoGeometry,
   settings: GenerationSettings,
   offset: Point,
+  track: NodeTracker,
   reference?: SaferReferenceArtwork
 ): SceneNode[] {
   const nodes: SceneNode[] = [];
@@ -546,7 +711,7 @@ function createSaferOverlayNodes(
   const opacity = safer.opacity || 0.72;
 
   layout.cornerCells.forEach((cell, index) => {
-    const area = figma.createRectangle();
+    const area = track(figma.createRectangle());
     area.name = `Safer Margin Area ${index + 1}`;
     area.resize(cell.width, cell.height);
     area.x = cell.x;
@@ -559,7 +724,7 @@ function createSaferOverlayNodes(
   {
     const outerBounds = layout.outerBounds;
     const logoBounds = layout.logoBounds;
-    const borderNode = figma.createRectangle();
+    const borderNode = track(figma.createRectangle());
     borderNode.name = 'Safer Outer Boundary';
     borderNode.resize(outerBounds.width, outerBounds.height);
     borderNode.x = outerBounds.x;
@@ -582,28 +747,33 @@ function createSaferOverlayNodes(
       { from: { x: outerBounds.x, y: logoBottom }, to: { x: outerRight, y: logoBottom }, name: 'Safer Logo Edge Bottom' }
     ];
     for (const guide of guides) {
-      nodes.push(createSvgLineNode(guide.from, guide.to, guideColor, strokeWidth, opacity, guide.name, dashPattern));
+      nodes.push(createLineVector(guide.from, guide.to, guideColor, strokeWidth, opacity, guide.name, track, dashPattern));
     }
   }
 
   if (safer.spacingMode === 'element' && reference) {
     layout.cornerCells.forEach((cell, index) => {
-      const mark = createSaferReferenceMark(reference, cell, safer.referenceOpacity);
+      const mark = createSaferReferenceMark(reference, cell, safer.referenceOpacity, track);
       mark.name = `Safer Reference Mark ${index + 1} · ${reference.name}`;
       nodes.push(mark);
     });
   } else if (safer.spacingMode === 'percentage') {
     const label = formatSaferPercentageLabel(safer.marginPercent);
     layout.cornerCells.forEach((cell, index) => {
-      nodes.push(createSaferPercentageLabel(label, cell, guideColor, opacity, index));
+      nodes.push(createSaferPercentageLabel(label, cell, guideColor, opacity, index, track));
     });
   }
 
   return nodes;
 }
 
-function createSaferReferenceMark(reference: SaferReferenceArtwork, cell: SaferCell, opacity: number): FrameNode {
-  const mark = figma.createNodeFromSvg(reference.svgText);
+function createSaferReferenceMark(
+  reference: SaferReferenceArtwork,
+  cell: SaferCell,
+  opacity: number,
+  track: NodeTracker
+): FrameNode {
+  const mark = track(figma.createNodeFromSvg(reference.svgText));
   const usableWidth = Math.max(0.01, cell.width * 0.56);
   const usableHeight = Math.max(0.01, cell.height * 0.56);
   const scale = Math.max(0.01, Math.min(usableWidth / Math.max(0.01, mark.width), usableHeight / Math.max(0.01, mark.height)));
@@ -620,9 +790,10 @@ function createSaferPercentageLabel(
   cell: SaferCell,
   color: string,
   opacity: number,
-  index: number
+  index: number,
+  track: NodeTracker
 ): SceneNode {
   const fontSize = Math.min(72, Math.max(8, Math.min(cell.width, cell.height) * 0.24));
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${round(cell.width)}" height="${round(cell.height)}" viewBox="0 0 ${round(cell.width)} ${round(cell.height)}"><text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle" fill="${color}" fill-opacity="${round(Math.min(1, Math.max(0.35, opacity)))}" font-family="Inter, Arial, sans-serif" font-size="${round(fontSize)}" font-weight="600">${label}</text></svg>`;
-  return createUnframedSvgNode(svg, cell.x, cell.y, `Safer Percentage Label ${index + 1} · ${label}`);
+  return createUnframedSvgNode(svg, cell.x, cell.y, `Safer Percentage Label ${index + 1} · ${label}`, track);
 }

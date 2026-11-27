@@ -39,15 +39,43 @@
    - Generate an overlay, then click Clear.
    - Expected: generated Gridsmith overlays are removed and original artwork remains.
 
-8. Live text
-   - Select a text node.
-   - Expected: UI says to convert text to outlines first.
+8. Live text layer
+   - Select a live text node (or a logo containing live text) and click Generate All.
+   - Expected: overlays align to the letter shapes, the text layer remains live and editable, and the text is tinted `#bfbfbf`.
 
-9. Raster image
+9. Text layer with a missing font
+   - Select a text layer whose font is missing on the machine and click Generate All.
+   - Expected: overlays still generate from the rendered letter shapes, the text keeps its original colour, and the UI displays the missing-font warning.
+
+10. Text letter used as the Safer reference
+   - Select a lockup containing a text node, open Safer → Logo Element, and choose the text layer/letter as Spacing Element.
+   - Expected: the text node is selectable as X and Safer generates corner reference marks from it.
+
+11. Logo with strokes or effects
+   - Select a logo with thick outside/centre strokes and a drop shadow or blur, then click Generate All.
+   - Expected: overlays align to the outer visual edge of the strokes and are not shifted or shrunk by the shadow/blur.
+
+12. Logo inside an auto-layout frame
+   - Select a logo inside a horizontal or vertical auto-layout frame and generate overlays.
+   - Expected: the overlay group uses absolute positioning, aligns over the logo, and auto-layout siblings do not move.
+
+13. Logo inside a frame with a background colour
+   - Select a frame containing a logo and give the frame itself a background fill or border stroke, then click Generate All.
+   - Expected: overlays wrap the logo artwork inside the frame with no anchors placed at the frame corners.
+
+14. Anchor and handle cap warnings
+   - Select artwork with more than 500 anchors or handles and click Generate All.
+   - Expected: generation succeeds at 500 items and the UI displays `Showing 500 of ...` warnings.
+
+15. Large selection and hidden unsupported layers
+   - Select a frame with a hidden text/slice/image child (or > 3,000 nodes).
+   - Expected: hidden unsupported layers do not block generation; selections over 3,000 nodes stay responsive and warn to select just the logo.
+
+16. Raster image
    - Select an image-filled rectangle.
    - Expected: UI says raster tracing is not supported in v1.
 
-10. Complex vector
+17. Complex vector
    - Select a detailed illustration.
    - Expected: UI warns about complexity; plugin should not crash.
 

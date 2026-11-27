@@ -1,4 +1,4 @@
-![Gridsmith Banner](docs/cover.png)
+<img src="assets/brand/gridsmith-lockup-white.svg" alt="Gridsmith" height="36">
 
 # Gridsmith — Figma Plugin
 
@@ -14,6 +14,7 @@
 - **Gridlines** — Smart construction lines connecting key points at any angle (not just 0°/90°)
 - **Boxer** — Square pixel grids sized by logo percentage or an exact box count across the selected width or height
 - **Safer** — Clear-space diagrams measured from a logo element, symbol, or percentage fallback
+- **Text layers** — Works directly on live text layers and leaves your type editable
 - Generated layers are placed **inside the same Frame** as the original artwork
 - Clean, premium dark UI built for Figma's plugin panel
 - 100% offline — no internet connection required
@@ -21,6 +22,8 @@
 ---
 
 ## 📸 Module Previews
+
+![Gridsmith Banner](docs/cover.png)
 
 | **Grider** | **Boxer** | **Safer** |
 |:---:|:---:|:---:|
@@ -102,12 +105,16 @@ After building, reload the plugin in Figma via **Plugins → Development → Gri
 ## 📖 How to Use
 
 1. Open a Figma file with a vector logo or artwork
-2. Select **one** vector, group, frame, or component
+2. Select **one** vector, text layer, group, frame, or component
 3. Open **Gridsmith** from Plugins → Development
 4. Toggle the modules you want: **Anchors**, **Handles**, **Outlines**, **Gridlines**
 5. Adjust **Stroke Size**, **Anchor Points size**, and **Extend %** for gridlines
 6. Click **Generate** (active modules only) or **Generate All** (all four modules)
 7. Use **Clear** to remove previously generated overlays
+
+Text layers work directly. Gridsmith reads the letter shapes and leaves your text editable.
+
+After generating, the original artwork is tinted grey so the construction lines stand out.
 
 In **Boxer**, the default **Box Count** mode generates an exact number of square cells across the logo's width or height. Switch to **Size %** to size cells as an exact percentage of that axis. Both modes share the Width/Height dimension picker and accept slider, stepper, and typed input.
 
@@ -120,6 +127,8 @@ In **Safer**, choose a nested logo element such as a symbol, icon, or outlined l
 ```
 Gridsmith/
 ├── manifest.json          ← Figma loads this (no build needed)
+├── assets/
+│   └── brand/             ← Gridsmith logo and icon files
 ├── dist/
 │   ├── code.js            ← Pre-built plugin backend (Figma sandbox)
 │   └── ui.html            ← Pre-built plugin UI (fully self-contained)
@@ -139,7 +148,6 @@ Gridsmith/
 ## ⚠️ Known Limitations
 
 - Only **one node** can be selected at a time — group artwork first if needed
-- **Live text** must be converted to outlines before generating
 - **Raster images** are not supported
 - Very complex vectors may produce noisy gridlines — reduce **Extend %** or disable Diagonals
 - SVG `arc` (`A`) path commands are approximated as straight segments
@@ -178,6 +186,23 @@ Re-import the plugin: **Plugins → Development → Import plugin from manifest�
 ### "SVG export failed. TextDecoder is not defined"
 
 Reload the development plugin — this fix is already included in the current build.
+
+---
+
+## 🎨 Brand Assets
+
+All official **Gridsmith** brand files (Anchor Curve mark, app icons, and lockups) live in `assets/brand/`:
+
+- `gridsmith-mark.svg` — Anchor Curve mark in brand orange (`#FDAD78`, 96×96 viewBox)
+- `gridsmith-mark-white.svg` / `gridsmith-mark-black.svg` — one-colour mark versions
+- `gridsmith-mark-currentcolor.svg` — mark using `currentColor` for UI code
+- `gridsmith-icon.svg` — 128×128 app icon (orange mark on `#141414`)
+- `gridsmith-icon-128.png`, `gridsmith-icon-512.png` — rendered app icons
+- `gridsmith-icon-square-128.png` — full-bleed square icon for Figma Community
+- `gridsmith-mark-512.png` — mark only, transparent background
+- `gridsmith-lockup-white.svg` / `gridsmith-lockup-black.svg` — mark + wordmark lockups
+
+Brand orange: `#FDAD78`. Use the mark as supplied. Don't redraw it, add effects, or change its colour except to white or black.
 
 ---
 

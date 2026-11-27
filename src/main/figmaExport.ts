@@ -1,10 +1,89 @@
+export type GeometryExportResult = {
+  svgText: string;
+  bounds: { x: number; y: number; width: number; height: number };
+};
+
 export async function exportSelectionToSvg(node: SceneNode): Promise<string> {
   if (!('exportAsync' in node)) {
     throw new Error('Selected node cannot be exported as SVG.');
   }
 
-  const bytes = await node.exportAsync({ format: 'SVG' });
+  const bytes = await node.exportAsync({ format: 'SVG', svgOutlineText: true });
   return decodeUtf8(bytes);
+}
+
+/**
+ * Exports a temporary page-level clone with effects and container backgrounds
+ * stripped so SVG viewBox normalization aligns with stroked render bounds.
+ */
+export async function exportForGeometry(node: SceneNode): Promise<GeometryExportResult> {
+  if (!('exportAsync' in node) || !('clone' in node)) {
+    throw new Error('Selected node cannot be exported as SVG.');
+  }
+
+  const originalTransform = node.absoluteTransform;
+  let clone: SceneNode = node.clone();
+
+  try {
+    figma.currentPage.appendChild(clone);
+    if ('relativeTransform' in clone) {
+      clone.relativeTransform = originalTransform;
+    }
+
+    if (clone.type === 'INSTANCE') {
+      clone = clone.detachInstance();
+    }
+
+    stripEffectsRecursively(clone);
+
+    if (clone.type === 'FRAME' || clone.type === 'COMPONENT') {
+      clearContainerAppearance(clone);
+    }
+
+    const renderBounds = 'absoluteRenderBounds' in clone ? clone.absoluteRenderBounds : undefined;
+    const boundingBox = 'absoluteBoundingBox' in clone ? clone.absoluteBoundingBox : undefined;
+    const rawBounds = renderBounds ?? boundingBox;
+    if (!rawBounds || rawBounds.width <= 0 || rawBounds.height <= 0) {
+      throw new Error('Selected node has no usable render bounds.');
+    }
+
+    const bytes = await clone.exportAsync({ format: 'SVG', svgOutlineText: true });
+    return {
+      svgText: decodeUtf8(bytes),
+      bounds: {
+        x: rawBounds.x,
+        y: rawBounds.y,
+        width: rawBounds.width,
+        height: rawBounds.height
+      }
+    };
+  } finally {
+    if (!clone.removed) clone.remove();
+  }
+}
+
+function stripEffectsRecursively(node: SceneNode): void {
+  if ('effects' in node) {
+    try {
+      node.effects = [];
+    } catch {
+      // Nested instance sublayers may reject direct effect overrides.
+    }
+  }
+
+  if ('children' in node) {
+    for (const child of node.children) stripEffectsRecursively(child);
+  }
+}
+
+function clearContainerAppearance(node: FrameNode | ComponentNode): void {
+  try {
+    node.fills = [];
+    node.strokes = [];
+    node.effects = [];
+  } catch {
+    // Best-effort clear on root container.
+  }
 }
 
 function decodeUtf8(bytes: Uint8Array): string {

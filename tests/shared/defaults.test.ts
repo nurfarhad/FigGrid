@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_SETTINGS, mergeSettings } from '../../src/shared/defaults';
+import { DEFAULT_SETTINGS, formatCapWarning, MAX_ANCHORS, MAX_HANDLES, mergeSettings } from '../../src/shared/defaults';
 
 describe('mergeSettings', () => {
   it('uses Box Count as the default for new users', () => {
@@ -113,5 +113,16 @@ describe('mergeSettings', () => {
       showGuideGrid: true,
       showMarginAreas: true
     });
+  });
+
+  it('formats anchor and handle cap warnings with US locale separators', () => {
+    expect(MAX_ANCHORS).toBe(500);
+    expect(MAX_HANDLES).toBe(500);
+    expect(formatCapWarning('anchors', MAX_ANCHORS, 1240)).toBe(
+      'Showing 500 of 1,240 anchors. Simplify the artwork or select a smaller part to see all of them.'
+    );
+    expect(formatCapWarning('handles', MAX_HANDLES, 1005)).toBe(
+      'Showing 500 of 1,005 handles. Simplify the artwork or select a smaller part to see all of them.'
+    );
   });
 });

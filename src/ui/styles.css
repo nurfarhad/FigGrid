@@ -95,11 +95,16 @@ button:disabled {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 10px;
   height: 52px;
   flex: 0 0 52px;
   padding: 0 16px;
   background: var(--bg-base);
 }
+
+.brandArea { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.brandMark { color: var(--accent-orange); flex-shrink: 0; display: block; }
+.brandDivider { width: 1px; height: 16px; background: rgba(255,255,255,0.12); flex-shrink: 0; }
 
 .selectionGroup {
   display: flex;
