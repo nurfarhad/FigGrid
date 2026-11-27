@@ -5,9 +5,6 @@ import { createSaferLayout, formatSaferPercentageLabel, type SaferCell } from '.
 import { generateGridlines } from '../geometry/gridlines';
 import { solidPaint, applyStroke } from './figmaStyles';
 import {
-  LEGACY_OVERLAY_PREFIX,
-  LEGACY_PLUGIN_NAMESPACE,
-  LOGOGRID_OVERLAY_PREFIX,
   MODULE_PREFIX,
   OVERLAY_PREFIX,
   PLUGIN_NAMESPACE
@@ -44,18 +41,14 @@ type EditablePaintNode = SceneNode & {
   strokes?: readonly Paint[] | typeof figma.mixed;
 };
 
-export function clearFigGridOverlays(originalNodeId?: string): number {
+export function clearGridsmithOverlays(originalNodeId?: string): number {
   const overlays = figma.currentPage.findAll((node) => {
-    const isNamedOverlay =
-      node.name.startsWith(OVERLAY_PREFIX) ||
-      node.name.startsWith(LEGACY_OVERLAY_PREFIX) ||
-      node.name.startsWith(LOGOGRID_OVERLAY_PREFIX);
+    const isNamedOverlay = node.name.startsWith(OVERLAY_PREFIX);
     const sharedOriginal = node.getSharedPluginData(PLUGIN_NAMESPACE, 'originalNodeId');
-    const legacySharedOriginal = node.getSharedPluginData(LEGACY_PLUGIN_NAMESPACE, 'originalNodeId');
     if (originalNodeId) {
-      return sharedOriginal === originalNodeId || legacySharedOriginal === originalNodeId || (isNamedOverlay && !sharedOriginal && !legacySharedOriginal);
+      return sharedOriginal === originalNodeId || (isNamedOverlay && !sharedOriginal);
     }
-    return isNamedOverlay || Boolean(sharedOriginal) || Boolean(legacySharedOriginal);
+    return isNamedOverlay || Boolean(sharedOriginal);
   });
 
   for (const overlay of overlays) overlay.remove();
@@ -64,7 +57,7 @@ export function clearFigGridOverlays(originalNodeId?: string): number {
 
 export function createOverlay(context: OverlayContext): GenerationResult {
   const { selectedNode, selectedNodeName, geometry, settings, saferReference } = context;
-  if (settings.output.clearPrevious) clearFigGridOverlays(selectedNode.id);
+  if (settings.output.clearPrevious) clearGridsmithOverlays(selectedNode.id);
 
   const offset = placementOffset(geometry, settings);
   const moduleGroups: SceneNode[] = [];
@@ -410,7 +403,7 @@ function createOutlineNode(geometry: LogoGeometry, settings: GenerationSettings,
     .join(' ');
 
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${round(localBounds.width)}" height="${round(localBounds.height)}" viewBox="0 0 ${round(localBounds.width)} ${round(localBounds.height)}"><path d="${d}" fill="none" stroke="${settings.style.outlineColor}" stroke-width="${round(settings.style.strokeWidth)}" stroke-linecap="round" stroke-linejoin="round" opacity="${round(settings.style.opacity)}"/></svg>`;
-  return createUnframedSvgNode(svg, localBounds.minX, localBounds.minY, 'FigGrid outline');
+  return createUnframedSvgNode(svg, localBounds.minX, localBounds.minY, 'Gridsmith outline');
 }
 
 function toLocal(point: Point, bounds: { minX: number; minY: number }): Point {

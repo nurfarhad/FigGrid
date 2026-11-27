@@ -3,9 +3,9 @@ import react from '@vitejs/plugin-react';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-function inlineFigmaUi(): Plugin {
+function inlineUi(): Plugin {
   return {
-    name: 'inline-figma-ui',
+    name: 'inline-ui',
     apply: 'build',
     closeBundle() {
       const distDir = join(process.cwd(), 'dist');
@@ -34,7 +34,7 @@ function inlineFigmaUi(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [react(), inlineFigmaUi()],
+  plugins: [react(), inlineUi()],
   build: {
     target: 'es2020',
     emptyOutDir: true,

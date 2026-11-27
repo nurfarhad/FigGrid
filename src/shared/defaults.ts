@@ -1,7 +1,6 @@
 import type { BoxerAxis, GenerationSettings } from './types';
 
-export const SETTINGS_STORAGE_KEY = 'figGridSettings';
-export const LEGACY_SETTINGS_STORAGE_KEY = 'logoGridSettings';
+export const SETTINGS_STORAGE_KEY = 'gridsmithSettings';
 export const BOXER_COUNT_MIN = 2;
 export const BOXER_COUNT_MAX = 100;
 export const BOXER_SIZE_PERCENT_MIN = 2;

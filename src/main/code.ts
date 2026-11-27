@@ -1,9 +1,9 @@
 import { parseSvg } from '../geometry/parseSvg';
-import { LEGACY_PLUGIN_NAME, LOGOGRID_OVERLAY_PREFIX, OVERLAY_PREFIX, PLUGIN_NAME } from '../shared/branding';
-import { LEGACY_SETTINGS_STORAGE_KEY, mergeSettings, SETTINGS_STORAGE_KEY } from '../shared/defaults';
+import { OVERLAY_PREFIX, PLUGIN_NAME } from '../shared/branding';
+import { mergeSettings, SETTINGS_STORAGE_KEY } from '../shared/defaults';
 import type { GenerationSettings, PluginToUIMessage, UIToPluginMessage } from '../shared/types';
 import { exportSelectionToSvg } from './figmaExport';
-import { createOverlay, clearFigGridOverlays, type SaferReferenceArtwork } from './figmaOverlay';
+import { createOverlay, clearGridsmithOverlays, type SaferReferenceArtwork } from './figmaOverlay';
 import { getNodeBounds, getSaferReferenceCandidates, getSaferReferenceNode, getSelectedNode, validateSelection } from './figmaSelection';
 
 figma.showUI(__html__, { width: 380, height: 560, themeColors: true });
@@ -28,11 +28,8 @@ figma.ui.onmessage = async (message: UIToPluginMessage) => {
 
     if (message.type === 'clear-overlay') {
       const selectedNode = getSelectedNode();
-      const selectedOverlay =
-        selectedNode?.name.startsWith(OVERLAY_PREFIX) ||
-        selectedNode?.name.startsWith(`${LEGACY_PLUGIN_NAME} /`) ||
-        selectedNode?.name.startsWith(LOGOGRID_OVERLAY_PREFIX);
-      const removed = clearFigGridOverlays(selectedOverlay ? undefined : selectedNode?.id);
+      const selectedOverlay = selectedNode?.name.startsWith(OVERLAY_PREFIX);
+      const removed = clearGridsmithOverlays(selectedOverlay ? undefined : selectedNode?.id);
       figma.notify(removed > 0 ? `Cleared ${removed} ${PLUGIN_NAME} overlay${removed === 1 ? '' : 's'}.` : `No ${PLUGIN_NAME} overlays found.`);
       postSelectionStatus();
       return;
@@ -59,8 +56,7 @@ figma.ui.onmessage = async (message: UIToPluginMessage) => {
 
 async function boot(): Promise<void> {
   const storedSettings = await figma.clientStorage.getAsync(SETTINGS_STORAGE_KEY);
-  const legacySettings = storedSettings ? undefined : await figma.clientStorage.getAsync(LEGACY_SETTINGS_STORAGE_KEY);
-  const settings = mergeSettings(storedSettings || legacySettings);
+  const settings = mergeSettings(storedSettings);
   post({ type: 'settings-loaded', payload: settings });
   postSelectionStatus();
 }

@@ -1,8 +1,8 @@
-![FigGrid V3.0 Banner](docs/cover.png)
+![Gridsmith Banner](docs/cover.png)
 
-# FigGrid V3.0 — Figma Plugin
+# Gridsmith — Figma Plugin
 
-**FigGrid V3.0** is a Figma plugin that generates editable construction overlays from any selected vector logo or artwork. It reveals anchor points, Bezier handles, outlines, and custom gridlines — all as live, editable Figma layers right inside your frame.
+**Gridsmith** is a plugin for Figma that generates editable construction overlays from any selected vector logo or artwork. It reveals anchor points, Bezier handles, outlines, and custom gridlines — all as live, editable Figma layers right inside your frame.
 
 ---
 
@@ -47,12 +47,12 @@ Click the green **Code** button → **Download ZIP** → Extract the ZIP file to
 
 Or clone it:
 ```bash
-git clone https://github.com/nurfarhad/FigGrid.git
+git clone https://github.com/nurfarhad/Gridsmith.git
 ```
 
 After extracting, your folder should look like this:
 ```
-FigGrid/
+Gridsmith/
 ├── manifest.json      ← you will import this
 ├── dist/
 │   ├── code.js        ← must exist
@@ -70,12 +70,12 @@ FigGrid/
 
 In Figma: **Main Menu → Plugins → Development → Import plugin from manifest…**
 
-Navigate to the `FigGrid` folder you extracted and select `manifest.json`.
+Navigate to the `Gridsmith` folder you extracted and select `manifest.json`.
 
 **Step 4 — Use the plugin**
 
 Open any Figma file, select a vector shape, then run:  
-**Main Menu → Plugins → Development → FigGrid V3.0**
+**Main Menu → Plugins → Development → Gridsmith**
 
 ---
 
@@ -95,7 +95,7 @@ npm run typecheck
 npm run test
 ```
 
-After building, reload the plugin in Figma via **Plugins → Development → FigGrid V3.0 → Reload plugin**.
+After building, reload the plugin in Figma via **Plugins → Development → Gridsmith → Reload plugin**.
 
 ---
 
@@ -103,7 +103,7 @@ After building, reload the plugin in Figma via **Plugins → Development → Fig
 
 1. Open a Figma file with a vector logo or artwork
 2. Select **one** vector, group, frame, or component
-3. Open **FigGrid V3.0** from Plugins → Development
+3. Open **Gridsmith** from Plugins → Development
 4. Toggle the modules you want: **Anchors**, **Handles**, **Outlines**, **Gridlines**
 5. Adjust **Stroke Size**, **Anchor Points size**, and **Extend %** for gridlines
 6. Click **Generate** (active modules only) or **Generate All** (all four modules)
@@ -118,7 +118,7 @@ In **Safer**, choose a nested logo element such as a symbol, icon, or outlined l
 ## 🗂 Project Structure
 
 ```
-FigGrid/
+Gridsmith/
 ├── manifest.json          ← Figma loads this (no build needed)
 ├── dist/
 │   ├── code.js            ← Pre-built plugin backend (Figma sandbox)

@@ -1,8 +1,8 @@
 {
-  "name": "figgrid-v3-figma-plugin",
+  "name": "gridsmith",
   "version": "3.0.0",
   "private": true,
-  "description": "FigGrid V3.0 — Figma plugin that generates editable construction overlays from selected vector artwork.",
+  "description": "Gridsmith — a plugin for Figma that generates editable construction overlays from selected vector artwork.",
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1",

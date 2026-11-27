@@ -1,10 +1,5 @@
 import type { ComplexityLevel, SaferReferenceCandidate, SelectionValidation } from '../shared/types';
 import {
-  LEGACY_MODULE_PREFIX,
-  LEGACY_OVERLAY_PREFIX,
-  LEGACY_PLUGIN_NAMESPACE,
-  LOGOGRID_MODULE_PREFIX,
-  LOGOGRID_OVERLAY_PREFIX,
   MODULE_PREFIX,
   OVERLAY_PREFIX,
   PLUGIN_NAME,
@@ -51,7 +46,7 @@ export function validateSelection(): SelectionValidation {
   const node = selection[0];
   const bounds = getNodeBounds(node);
 
-  if (isFigGridGeneratedNode(node)) {
+  if (isGridsmithGeneratedNode(node)) {
     return {
       ok: false,
       nodeId: node.id,
@@ -172,7 +167,7 @@ export function getSaferReferenceNode(root: SceneNode, nodeId?: string): SceneNo
 
 function isUsableSaferReference(node: SceneNode): boolean {
   const isVisible = !('visible' in node) || node.visible !== false;
-  return isVisible && VALID_ROOT_TYPES.has(node.type) && 'exportAsync' in node && !isFigGridGeneratedNode(node);
+  return isVisible && VALID_ROOT_TYPES.has(node.type) && 'exportAsync' in node && !isGridsmithGeneratedNode(node);
 }
 
 function scoreSaferReference(
@@ -194,20 +189,16 @@ function scoreSaferReference(
   return semantic + generic + compactShape + directChild + usefulScale;
 }
 
-function isFigGridGeneratedNode(node: SceneNode): boolean {
+function isGridsmithGeneratedNode(node: SceneNode): boolean {
   let current: BaseNode | null = node;
   while (current) {
     if (
       current.name.startsWith(OVERLAY_PREFIX) ||
-      current.name.startsWith(MODULE_PREFIX) ||
-      current.name.startsWith(LEGACY_OVERLAY_PREFIX) ||
-      current.name.startsWith(LEGACY_MODULE_PREFIX) ||
-      current.name.startsWith(LOGOGRID_OVERLAY_PREFIX) ||
-      current.name.startsWith(LOGOGRID_MODULE_PREFIX)
+      current.name.startsWith(MODULE_PREFIX)
     ) return true;
     if (
       typeof current.getSharedPluginData === 'function' &&
-      (current.getSharedPluginData(PLUGIN_NAMESPACE, 'originalNodeId') || current.getSharedPluginData(LEGACY_PLUGIN_NAMESPACE, 'originalNodeId'))
+      current.getSharedPluginData(PLUGIN_NAMESPACE, 'originalNodeId')
     ) return true;
     current = current.parent;
   }

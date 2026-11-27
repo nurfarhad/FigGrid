@@ -7,7 +7,7 @@ export default defineConfig({
     outDir: 'dist',
     lib: {
       entry: 'src/main/code.ts',
-      name: 'FigGridV3Plugin',
+      name: 'GridsmithPlugin',
       formats: ['iife'],
       fileName: () => 'code.js'
     },

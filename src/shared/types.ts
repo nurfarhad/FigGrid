@@ -113,7 +113,7 @@ export type GenerationResult = {
   warnings: string[];
 };
 
-export type FigGridErrorCode =
+export type GridsmithErrorCode =
   | 'NO_SELECTION'
   | 'MULTIPLE_SELECTION_UNSUPPORTED'
   | 'UNSUPPORTED_NODE_TYPE'
@@ -129,7 +129,7 @@ export type PluginToUIMessage =
   | { type: 'selection-status'; payload: SelectionValidation }
   | { type: 'settings-loaded'; payload: GenerationSettings }
   | { type: 'generation-complete'; payload: GenerationResult }
-  | { type: 'generation-error'; payload: { message: string; details?: string; code?: FigGridErrorCode } }
+  | { type: 'generation-error'; payload: { message: string; details?: string; code?: GridsmithErrorCode } }
   | { type: 'busy'; payload: { busy: boolean; label?: string } };
 
 export type UIToPluginMessage =

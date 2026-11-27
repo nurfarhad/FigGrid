@@ -1,4 +1,4 @@
-# FigGrid Manual QA Checklist
+# Gridsmith Manual QA Checklist
 
 ## Build Checks
 
@@ -15,12 +15,12 @@
 2. Simple vector logo
    - Select a simple vector or grouped logo.
    - Click Generate All.
-   - Expected: one `FigGrid / ...` parent group is created with editable overlay content.
+   - Expected: one `Gridsmith / ...` parent group is created with editable overlay content.
 
 3. Anchors only
    - Enable Anchors only.
    - Click Generate.
-   - Expected: anchor points appear under `FigGrid - Anchors`.
+   - Expected: anchor points appear under `Gridsmith - Anchors`.
 
 4. Handles only
    - Select a logo with cubic or quadratic curves.
@@ -37,7 +37,7 @@
 
 7. Clear overlay
    - Generate an overlay, then click Clear.
-   - Expected: generated FigGrid overlays are removed and original artwork remains.
+   - Expected: generated Gridsmith overlays are removed and original artwork remains.
 
 8. Live text
    - Select a text node.

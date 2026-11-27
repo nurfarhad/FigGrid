@@ -1,4 +1,6 @@
-# FigGrid Release Notes
+# Gridsmith Release Notes
+
+## Rebrand — plugin renamed from its previous name to Gridsmith to comply with Figma Community naming guidelines. No functional changes.
 
 ## Unreleased
 
